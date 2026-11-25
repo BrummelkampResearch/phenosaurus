@@ -32,6 +32,7 @@
 #include "job-scheduler.hpp"
 
 #include <cassert>
+#include <cstring>
 #include <fcntl.h>
 #include <filesystem>
 #include <fstream>
@@ -39,7 +40,6 @@
 #include <gxrio.hpp>
 #include <iostream>
 #include <regex>
-#include <string.h>
 #include <sys/time.h>
 #include <sys/types.h>
 #include <sys/uio.h>
@@ -578,7 +578,7 @@ std::string bowtieVersion(std::filesystem::path bowtie)
 				if (r <= 0)
 					break;
 
-				std::cerr.write(buffer, r);
+				(void)::fwrite(buffer, r, 1, stderr);
 			}
 
 			close(fd);

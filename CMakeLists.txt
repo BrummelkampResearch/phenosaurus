@@ -41,6 +41,7 @@ include(FindFilesystem)
 include(FindPkgConfig)
 include(GenerateExportHeader)
 include(AddGitSubmodule)
+include(CTest)
 
 set(CXX_EXTENSIONS OFF)
 set(CMAKE_CXX_STANDARD 20)
@@ -86,7 +87,7 @@ find_package(Boost REQUIRED)
 find_package(gxrio REQUIRED)
 find_package(mcfp REQUIRED)
 find_package(libpqxx 7.7.4 REQUIRED)
-find_package(zeep 8.4.0 REQUIRED)
+find_package(zeep 9 REQUIRED)
 
 pkg_check_modules(PKG_PQ REQUIRED IMPORTED_TARGET libpq)
 
@@ -198,3 +199,7 @@ install(TARGETS screen-analyzer DESTINATION ${CMAKE_INSTALL_SBINDIR})
 configure_file(screen-analyzer.service.in ${CMAKE_CURRENT_BINARY_DIR}/screen-analyzer.service @ONLY)
 
 install(FILES "${CMAKE_CURRENT_BINARY_DIR}/screen-analyzer.service" DESTINATION "/etc/systemd/system")
+
+if(BUILD_TESTING)
+	add_subdirectory(test)
+endif()

@@ -31,6 +31,7 @@
 
 #include <filesystem>
 #include <iostream>
+#include <zeep/logger.hpp>
 #include <numeric>
 #include <zeep/el/object.hpp>
 #include <zeep/unicode-support.hpp>
@@ -221,8 +222,7 @@ InsertionCounts createIndex(RefSeqInfo &refseq, std::vector<std::tuple<std::stri
 				}
 				catch(const std::exception& e)
 				{
-					std::cerr << "Error parsing file " << file << '\n'
-						 << e.what() << '\n';
+					zeep::log_manager::error_log()->warn("Error parsing file {}: {}", file.string(), e.what());
 				}
 			} });
 	}

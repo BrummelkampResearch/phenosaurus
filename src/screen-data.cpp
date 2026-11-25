@@ -38,9 +38,10 @@
 #include <list>
 #include <squeeze.hpp>
 #include <stdexcept>
+#include <zeem/zeem.hpp>
 #include <zeep/el/object.hpp>
 #include <zeep/el/serializer.hpp>
-#include <zeem/zeem.hpp>
+#include <zeep/logger.hpp>
 
 namespace fs = std::filesystem;
 using namespace std::literals;
@@ -513,7 +514,7 @@ void ScreenData::refreshManifest(screen_info &info, const std::filesystem::path 
 	}
 	catch (const std::exception &ex)
 	{
-		std::cerr << "Error retrieving mapped info for screen " << info.name << ": " << ex.what() << '\n';
+		zeep::log_manager::error_log()->warn("Error retrieving mapped info for screen {}: {}", info.name, ex.what());
 	}
 
 	if (info.mappedInfo.size() > 1)
@@ -689,8 +690,7 @@ void IPPAScreenData::analyze(const std::string &assembly, unsigned readLength, c
 						auto t = ts;
 						while (t != transcripts.end() and t->chrom == chr and t->start() <= pos)
 						{
-							if (VERBOSE >= 3)
-								std::cerr << "hit " << t->geneName << " " << lh << " " << (strand == t->strand ? "sense" : "anti-sense") << '\n';
+							zeep::log_manager::error_log()->trace("hit {} {} {}", t->geneName, lh, strand == t->strand ? "sense" : "anti-sense");
 
 							for (auto &r : t->ranges)
 							{
@@ -1108,11 +1108,6 @@ std::vector<InsertionCount> SLScreenData::normalize(const std::vector<InsertionC
 		int sense = insertions[i].sense;
 		int antisense = insertions[i].antiSense;
 
-		#ifndef NDEBUG
-			if (i == 9607)
-				std::cout << "kif11\n";
-		#endif
-
 		if (sense + antisense >= 20 and
 			((controlInsertions[0][i].sense + controlInsertions[0][i].antiSense) >= 20) and
 			((controlInsertions[1][i].sense + controlInsertions[1][i].antiSense) >= 20) and
@@ -1159,21 +1154,19 @@ std::vector<InsertionCount> SLScreenData::normalize(const std::vector<InsertionC
 		const auto &[b, e] = groups[i];
 		auto l = e - b;
 
+		if (l == 0)
+			return;
+
 		// calculate median ratio for sample and reference in this group
 		// The median for ref can be picked up immediately since the
 		// group is already sorted on this value
 		double ref_median;
+		auto mid = b + l / 2;
 
 		if (l & 1)
-		{
-			auto ix = (e + b) / 2 + 1;
-			ref_median = refSenseRatio[index[ix]];
-		}
+			ref_median = refSenseRatio[index[mid]];
 		else
-		{
-			auto ix = (e + b) / 2;
-			ref_median = (refSenseRatio[index[ix]] + refSenseRatio[index[ix + 1]]) / 2.0;
-		}
+			ref_median = (refSenseRatio[index[mid - 1]] + refSenseRatio[index[mid]]) / 2.0;
 
 		// median for sample needs to be calculated
 		std::vector<double> srs;
@@ -1181,19 +1174,14 @@ std::vector<InsertionCount> SLScreenData::normalize(const std::vector<InsertionC
 			srs.push_back(senseRatio[index[ix]]);
 		std::sort(srs.begin(), srs.end());
 		double sample_median = l & 1
-								   ? srs[l / 2 + 1]
-								   : (srs[l / 2] + srs[l / 2 + 1]) / 2.0;
+								   ? srs[l / 2]
+								   : (srs[l / 2 - 1] + srs[l / 2]) / 2.0;
 
 		// adjust counts
 		for (size_t ix = b; ix < e; ++ix)
 		{
 			auto iix = index[ix];
 			assert(iix < insertions.size());
-
-#ifndef NDEBUG
-			if (iix == 9607)
-				std::cout << "kif11\n";
-#endif
 
 			auto iSenseRatio = senseRatio[iix];
 
@@ -1237,8 +1225,7 @@ void SLScreenData::count_insertions(const std::string &replicate, const std::str
 			{
 				if (pos >= r.start and pos < r.end)
 				{
-					if (VERBOSE >= 3)
-						std::cerr << "hit\t" << t->geneName << "\t" << pos << "\t" << (strand == t->strand ? "sense" : "anti-sense") << '\n';
+					zeep::log_manager::error_log()->trace("hit {} {} {}", t->geneName, pos, strand == t->strand ? "sense" : "anti-sense");
 
 					if (strand == t->strand)
 						insertions[t - transcripts.begin()].sense += 1;
