@@ -35,6 +35,7 @@
 #include <algorithm>
 #include <filesystem>
 #include <iostream>
+#include <zeep/logger.hpp>
 #include <pqxx/pqxx>
 #include <zeep/crypto.hpp>
 #include <zeep/http/status.hpp>
@@ -213,7 +214,7 @@ ip_screen_data_cache::ip_screen_data_cache(const std::vector<screen_info> &scree
 		}
 		catch (const std::exception &ex)
 		{
-			std::cerr << ex.what() << '\n';
+			zeep::log_manager::error_log()->error(ex.what());
 		}
 	}
 }
@@ -863,8 +864,7 @@ sl_screen_data_cache::sl_screen_data_cache(const std::string &assembly, short tr
 
 	for (auto &screen : m_screens)
 	{
-		if (VERBOSE)
-			std::cerr << "loading " << screen.name << '\n';
+		zeep::log_manager::error_log()->info("loading {}", screen.name);
 
 		try
 		{
@@ -907,11 +907,6 @@ sl_screen_data_cache::sl_screen_data_cache(const std::string &assembly, short tr
 				auto &d = d_data[ti];
 				auto &p = dp[ti];
 
-#ifndef NDEBUG
-				if (VERBOSE and p.gene == "KIF11")
-					std::cout << "kif11\n";
-#endif
-
 				d.odds_ratio = p.oddsRatio;
 				// d.sense_ratio = p.senseRatio;
 				// d.control_sense_ratio = p.controlSenseRatio;
@@ -948,7 +943,7 @@ sl_screen_data_cache::sl_screen_data_cache(const std::string &assembly, short tr
 		}
 		catch (const std::exception &ex)
 		{
-			std::cerr << ex.what() << '\n';
+			zeep::log_manager::error_log()->error(ex.what());
 		}
 	};
 }
@@ -1269,7 +1264,7 @@ std::vector<screen_info> screen_service::get_all_screens() const
 		}
 		catch (const std::exception &e)
 		{
-			std::cerr << "Could not load screen: " << si.path().filename() << ": " << e.what() << '\n';
+			zeep::log_manager::error_log()->error("Could not load screen: {}: {}", si.path().filename().string(), e.what());
 		}
 	}
 
@@ -1365,7 +1360,7 @@ std::set<std::string> screen_service::get_allowed_screens_for_user(const user &u
 		}
 		catch (const std::exception &e)
 		{
-			std::cerr << "Could not load screen: " << si.path().filename() << ": " << e.what() << '\n';
+			zeep::log_manager::error_log()->error("Could not load screen: {}: {}", si.path().filename().string(), e.what());
 		}
 	}
 
@@ -1400,7 +1395,7 @@ bool screen_service::is_owner(const std::string &name, const std::string &userna
 	}
 	catch (const std::exception &ex)
 	{
-		std::cerr << ex.what() << '\n';
+		zeep::log_manager::error_log()->error(ex.what());
 	}
 
 	return result;
@@ -1439,7 +1434,7 @@ bool screen_service::is_allowed(const std::string &screenname, const std::string
 	}
 	catch (const std::exception &ex)
 	{
-		std::cerr << ex.what() << '\n';
+		zeep::log_manager::error_log()->error(ex.what());
 		result = false;
 	}
 
@@ -1540,7 +1535,7 @@ void screen_service::refresh_manifest_all()
 		}
 		catch (const std::exception &e)
 		{
-			std::cerr << "Could not load screen: " << si.path().filename() << ": " << e.what() << '\n';
+			zeep::log_manager::error_log()->error("Could not load screen: {}: {}", si.path().filename().string(), e.what());
 		}
 	}
 }

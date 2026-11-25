@@ -29,8 +29,8 @@
 #include "screen-service.hpp"
 
 #include <functional>
-#include <iostream>
 #include <zeep/el/serializer.hpp>
+#include <zeep/logger.hpp>
 
 // --------------------------------------------------------------------
 
@@ -114,7 +114,7 @@ void job_scheduler::run()
 		}
 		catch (const std::exception &ex)
 		{
-			std::cerr << ex.what() << '\n';
+			zeep::log_manager::error_log()->error(ex.what());
 			m_current->set_status(job_status_type::failed);
 		}
 

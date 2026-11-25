@@ -36,6 +36,7 @@
 #include <mailio/message.hpp>
 #include <mailio/smtp.hpp>
 #include <random>
+#include <sstream>
 #include <stdexcept>
 #include <zeep/crypto.hpp>
 #include <zeep/el/object.hpp>
@@ -43,6 +44,7 @@
 #include <zeep/http/html-controller.hpp>
 #include <zeep/http/login-controller.hpp>
 #include <zeep/http/reply.hpp>
+#include <zeep/logger.hpp>
 
 // --------------------------------------------------------------------
 
@@ -210,14 +212,14 @@ zeep::http::user_details user_service::load_user(const std::string &username) co
 	}
 	catch (pqxx::broken_connection &ex)
 	{
-		std::cerr << ex.what() << '\n';
+		zeep::log_manager::error_log()->warn(ex.what());
 		db_connection::instance().reset();
 
 		throw;
 	}
 	catch (const pqxx::unexpected_rows &ex)
 	{
-		std::clog << "Error loading user " << std::quoted(username) << ": " << ex.what() << '\n';
+		zeep::log_manager::error_log()->warn("Error loading user \"{}\": {}", username, ex.what());
 		throw unknown_user();
 	}
 

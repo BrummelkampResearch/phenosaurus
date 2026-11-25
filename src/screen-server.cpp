@@ -858,6 +858,7 @@ zh::server *createServer(const fs::path &docroot,
 #endif
 
 	server->set_context_path(context_name);
+	server->set_access_control(new zh::access_control(context_name, true));
 
 	server->add_controller(new user_service_controller());
 

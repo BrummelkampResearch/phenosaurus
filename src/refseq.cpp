@@ -32,6 +32,7 @@
 #include <mcfp/mcfp.hpp>
 
 #include <iostream>
+#include <zeep/logger.hpp>
 #include <sstream>
 #include <fstream>
 #include <regex>
@@ -346,7 +347,7 @@ std::vector<Transcript> loadGenes(std::istream& in, bool completeOnly, bool know
 						{
 							ts.geneName.erase(b, ts.geneName.end());
 							if (VERBOSE)
-								std::cerr << "Replacing gene name " << f << " with " << ts.geneName << '\n';
+								zeep::log_manager::error_log()->warn("Replacing gene name {} with {}", f, ts.geneName);
 						}
 
 						break;
@@ -364,7 +365,7 @@ std::vector<Transcript> loadGenes(std::istream& in, bool completeOnly, bool know
 		}
 		catch (const std::exception& ex)
 		{
-			std::cerr << "Parse error at line " << lineNr << ": " << ex.what() << '\n';
+			zeep::log_manager::error_log()->error("Parse error at line {}: {}", lineNr, ex.what());
 			throw;
 		}
 		
@@ -392,16 +393,14 @@ std::vector<Transcript> loadGenes(const std::string& assembly, const std::string
 {
 	if (not gRefSeqFile.empty())
 	{
-		if (VERBOSE > 1)
-			std::cerr << "Loading genes from " << gRefSeqFile.string() << '\n';
+		zeep::log_manager::error_log()->info("Loading genes from {}", gRefSeqFile.string());
 
 		std::ifstream in(gRefSeqFile);
 		return loadGenes(in, completeOnly, knownOnly);
 	}
 	else if (transcript_selection.empty() or transcript_selection == "default")
 	{
-		if (VERBOSE > 1)
-			std::cerr << "Loading genes from ncbi-genes-" << assembly << ".txt\n";
+		zeep::log_manager::error_log()->info("Loading genes from ncbi-genes-{}.txt", assembly);
 
 		mrsrc::rsrc refseq("ncbi-genes-" + assembly + ".txt");
 
@@ -414,8 +413,7 @@ std::vector<Transcript> loadGenes(const std::string& assembly, const std::string
 	}
 	else
 	{
-		if (VERBOSE > 1)
-			std::cerr << "Loading genes from " << transcript_selection << '\n';
+		zeep::log_manager::error_log()->info("Loading genes from {}", transcript_selection);
 
 		std::ifstream in(screen_service::instance().get_transcripts_dir() / (transcript_selection + ".tsv"));
 		
@@ -743,8 +741,7 @@ std::vector<Transcript> loadTranscripts(const std::string& assembly, const std::
 {
 	auto transcripts = loadGenes(assembly, transcript_selection, true, true);
 
-	if (VERBOSE)
-		std::cerr << "Loaded " << transcripts.size() << " transcripts\n";
+	zeep::log_manager::error_log()->info("Loaded {} transcripts", transcripts.size());
 
 	filterTranscripts(transcripts, mode, startPos, endPos, cutOverlap);
 

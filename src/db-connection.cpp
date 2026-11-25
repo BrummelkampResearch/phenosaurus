@@ -27,6 +27,7 @@
 #include "db-connection.hpp"
 
 #include <iostream>
+#include <zeep/logger.hpp>
 
 // --------------------------------------------------------------------
 
@@ -83,7 +84,7 @@ bool db_error_handler::create_error_reply(const zeep::http::request &req, const 
 	}
 	catch (pqxx::broken_connection &ex)
 	{
-		std::cerr << ex.what() << '\n';
+		zeep::log_manager::error_log()->warn(ex.what());
 		db_connection::instance().reset();
 
 		handled = zeep::http::error_handler::create_error_reply(req, zeep::http::status_type::unauthorized, "Error processing request, please try again", reply);
