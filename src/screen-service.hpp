@@ -383,7 +383,7 @@ class screen_service
 
 	screen_info retrieve_screen(const std::string &name) const;
 	bool is_owner(const std::string &name, const std::string &username) const;
-	bool is_allowed(const std::string &screenname, const std::string &username) const;
+	bool is_allowed(const std::string &screenname, const zeep::el::object &credentials) const;
 
 	screen_description get_description(const std::string &name, const std::string &assembly, short trim_length) const;
 	uint32_t count_insertions(const std::string &name, const std::string &assembly, short trim_length, const std::string &file) const;

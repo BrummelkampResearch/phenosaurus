@@ -1409,7 +1409,7 @@ bool screen_service::is_owner(const std::string &name, const std::string &userna
 	return result;
 }
 
-bool screen_service::is_allowed(const std::string &screenname, const std::string &username) const
+bool screen_service::is_allowed(const std::string &screenname, const zeep::el::object &credentials) const
 {
 	bool result = false;
 
@@ -1417,12 +1417,20 @@ bool screen_service::is_allowed(const std::string &screenname, const std::string
 	{
 		auto manifest = ScreenData::loadManifest(m_screen_data_dir / screenname);
 
-		if (manifest.scientist == username)
+		std::string username;
+		if (credentials.is_object())
+		{
+			const auto &user = credentials["username"];
+			if (user.is_string())
+				username = user.get<std::string>();
+		}
+
+		if (not username.empty() and manifest.scientist == username)
 			result = true;
 		else
 			result = std::find(manifest.groups.begin(), manifest.groups.end(), "public") != manifest.groups.end();
 
-		if (not result)
+		if (not result and not username.empty())
 		{
 			auto user = user_service::instance().retrieve_user(username);
 			if (user.admin)
@@ -1733,7 +1741,6 @@ zeep::http::reply screen_controller::handle_screen_user(const zeep::http::scope 
 	sub.put("groups", zeep::el::to_object(user_service::instance().get_all_groups()));
 
 	auto credentials = scope.get_credentials();
-	auto username = credentials["username"].get<std::string>();
 
 	using json = zeep::el::object;
 	json screens;
@@ -1741,8 +1748,8 @@ zeep::http::reply screen_controller::handle_screen_user(const zeep::http::scope 
 	auto s = screen_service::instance().get_all_screens();
 	auto &ss = screen_service::instance();
 
-	s.erase(std::remove_if(s.begin(), s.end(), [username, &ss](auto &si)
-				{ return not ss.is_allowed(si.name, username); }),
+	s.erase(std::remove_if(s.begin(), s.end(), [&credentials, &ss](auto &si)
+				{ return not ss.is_allowed(si.name, credentials); }),
 		s.end());
 
 	std::sort(s.begin(), s.end(), [](auto &sa, auto &sb) -> bool
@@ -1772,7 +1779,6 @@ zeep::http::reply screen_controller::handle_screen_table(const zeep::http::scope
 	zeep::http::scope sub(scope);
 
 	auto credentials = scope.get_credentials();
-	auto username = credentials["username"].get<std::string>();
 
 	using json = zeep::el::object;
 	json screens;
@@ -1780,8 +1786,8 @@ zeep::http::reply screen_controller::handle_screen_table(const zeep::http::scope
 	auto s = screen_service::instance().get_all_screens();
 	auto &ss = screen_service::instance();
 
-	s.erase(std::remove_if(s.begin(), s.end(), [username, &ss](auto &si)
-				{ return not ss.is_allowed(si.name, username); }),
+	s.erase(std::remove_if(s.begin(), s.end(), [&credentials, &ss](auto &si)
+				{ return not ss.is_allowed(si.name, credentials); }),
 		s.end());
 
 	std::sort(s.begin(), s.end(), [](auto &sa, auto &sb) -> bool
@@ -1853,7 +1859,7 @@ std::string screen_controller::create_screen(const screen_info &screen)
 
 screen_info screen_controller::retrieve_screen(const zeep::http::scope &scope, const std::string &name)
 {
-	if (not screen_service::instance().is_allowed(name, scope.get_credentials()["username"].get<std::string>()))
+	if (not screen_service::instance().is_allowed(name, scope.get_credentials()))
 		throw std::system_error(zeep::http::status_type::forbidden);
 
 	return screen_service::instance().retrieve_screen(name);
@@ -1861,9 +1867,9 @@ screen_info screen_controller::retrieve_screen(const zeep::http::scope &scope, c
 
 void screen_controller::update_screen(const zeep::http::scope &scope, const std::string &name, const screen_info &screen)
 {
-	auto username = scope.get_credentials()["username"].get<std::string>();
+	auto credentials = scope.get_credentials();
 
-	if (not screen_service::instance().is_allowed(name, username))
+	if (not screen_service::instance().is_allowed(name, credentials))
 		throw std::system_error(zeep::http::status_type::forbidden);
 
 	auto info = screen_service::instance().retrieve_screen(name);
@@ -1879,6 +1885,7 @@ void screen_controller::update_screen(const zeep::http::scope &scope, const std:
 	if ((std::find(screen.groups.begin(), screen.groups.end(), "public") == screen.groups.end()) !=
 		(std::find(info.groups.begin(), info.groups.end(), "public") == info.groups.end()))
 	{
+		auto username = credentials["username"].get<std::string>();
 		auto user = user_service::instance().retrieve_user(username);
 		if (not user.admin)
 			throw std::runtime_error("Only admin is allowed to set the public group");
@@ -1891,7 +1898,7 @@ void screen_controller::update_screen(const zeep::http::scope &scope, const std:
 
 void screen_controller::delete_screen(const zeep::http::scope &scope, const std::string &name)
 {
-	if (not screen_service::instance().is_allowed(name, scope.get_credentials()["username"].get<std::string>()))
+	if (not screen_service::instance().is_allowed(name, scope.get_credentials()))
 		throw std::system_error(zeep::http::status_type::forbidden);
 
 	screen_service::instance().delete_screen(name);
@@ -1910,7 +1917,7 @@ bool screen_controller::validateScreenName(const std::string &name)
 
 void screen_controller::map_screen(const zeep::http::scope &scope, const std::string &screen, const std::string &assembly)
 {
-	if (not screen_service::instance().is_allowed(screen, scope.get_credentials()["username"].get<std::string>()))
+	if (not screen_service::instance().is_allowed(screen, scope.get_credentials()))
 		throw std::system_error(zeep::http::status_type::forbidden);
 
 	job_scheduler::instance().push(std::make_shared<map_job>(screen_service::instance().load_screen<ScreenData>(screen), assembly));
