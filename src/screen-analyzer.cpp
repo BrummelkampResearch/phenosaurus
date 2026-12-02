@@ -591,6 +591,7 @@ Command should be either:
 		mcfp::make_option<uint16_t>("smtp-port", "SMTP server port for sending out new passwords"),
 		mcfp::make_option<std::string>("smtp-user", "SMTP server user name for sending out new passwords"),
 		mcfp::make_option<std::string>("smtp-password", "SMTP server password name for sending out new passwords"),
+		mcfp::make_option<std::string>("smtp-from", "phenosaurus@nki.nl", "The adminstrator account that sends the reset password links"),
 		mcfp::make_option("public", "Public version (limited functionality)"));
 
 	auto &config = mcfp::config::instance();
@@ -622,15 +623,7 @@ Command should be either:
 
 	// --------------------------------------------------------------------
 
-	std::string smtpServer = config.get("smtp-server");
-	uint16_t smtpPort = config.get<uint16_t>("smtp-port");
-	std::string smtpUser, smtpPassword;
-	if (config.has("smtp-user"))
-		smtpUser = config.get("smtp-user");
-	if (config.has("smtp-password"))
-		smtpPassword = config.get("smtp-password");
-
-	user_service::init(smtpServer, smtpPort, smtpUser, smtpPassword);
+	user_service::init();
 
 	// --------------------------------------------------------------------
 

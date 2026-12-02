@@ -111,7 +111,7 @@ class user_service_error : public std::runtime_error
 class user_service : public zeep::http::user_service
 {
   public:
-	static void init(const std::string &smtp_server, uint16_t smtp_port, const std::string &smtp_user = "", const std::string &smtp_password = "");
+	static void init();
 
 	static user_service &instance();
 
@@ -153,27 +153,14 @@ class user_service : public zeep::http::user_service
 	static std::string generate_password();
 
   private:
-	user_service(std::string smtp_server, uint16_t smtp_port, std::string smtp_user, std::string smtp_password)
-		: m_smtp_server(std::move(smtp_server))
-		, m_smtp_port(smtp_port)
-		, m_smtp_user(std::move(smtp_user))
-		, m_smtp_password(std::move(smtp_password))
-	{
-	}
+	user_service() = default;
 
 	void fill_allowed_screens_cache();
 
 	std::mutex m_mutex;
 	std::map<std::string, std::set<std::string>> m_allowed_screens_per_user_cache;
 
-	// for sending out new passwords
-	std::string m_smtp_server;
-	unsigned short m_smtp_port;
-	std::string m_smtp_user;
-	std::string m_smtp_password;
-
 	// List of valid reset password requests
-
 	struct reset_request_entry
 	{
 		std::chrono::system_clock::time_point valid_until;
@@ -182,6 +169,7 @@ class user_service : public zeep::http::user_service
 	};
 
 	std::vector<reset_request_entry> m_reset_requests;
+	std::mutex m_reset_mutex;
 
 	static std::unique_ptr<user_service> s_instance;
 };
@@ -195,7 +183,7 @@ class user_service_controller : public zeep::http::login_controller
 
 	[[nodiscard]] zeem::document load_login_form(const zeep::http::request &req) const override;
 
-	zeep::http::reply get_reset_pw(const zeep::http::scope &scope);
+	zeep::http::reply get_reset_pw(const zeep::http::scope &scope, std::optional<std::string> token, std::optional<std::string> user);
 	zeep::http::reply post_reset_pw(const zeep::http::scope &scope, const std::string &username, const std::string &email);
 	zeep::http::reply post_reset_change_pw(const zeep::http::scope &scope, const std::string &token,
 		const std::string &username, const std::string &newPassword, const std::string &newPassword2);
