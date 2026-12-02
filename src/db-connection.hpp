@@ -37,14 +37,14 @@ class db_connection
 	using prepared_statement_factory = std::function<void(pqxx::connection &)>;
 
 	static void init(const std::string &connection_string);
-	static db_connection &instance();
+	[[nodiscard]] static db_connection &instance();
 
-	static pqxx::work start_transaction()
+	[[nodiscard]] static pqxx::work start_transaction()
 	{
 		return pqxx::work(instance());
 	}
 
-	pqxx::connection &get_connection();
+	[[nodiscard]] pqxx::connection &get_connection();
 
 	operator pqxx::connection &()
 	{

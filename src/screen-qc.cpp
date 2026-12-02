@@ -311,14 +311,14 @@ class screen_qc_data
 	// size_t  binSize() const							{ return m_data["binSize"].get<size_t>(); }
 	// size_t  binCount() const						{ return m_data["binCount"].get<size_t>(); }
 
-	static screen_qc_data &instance();
+	[[nodiscard]] static screen_qc_data &instance();
 
-	std::vector<std::string> screens() const;
-	std::vector<std::string> chromosomes() const;
+	[[nodiscard]] std::vector<std::string> screens() const;
+	[[nodiscard]] std::vector<std::string> chromosomes() const;
 
-	ChromBinMap remapBins(size_t requestedBinCount, const std::string &chrom) const;
-	std::map<std::string, std::vector<float>> heatmap(const ChromBinMap &rm, const std::vector<std::string> &skip, float winsorize, bool emptiness) const;
-	std::map<std::string, std::vector<float>> emptiness(const ChromBinMap &rm, const std::vector<std::string> &skip, float winsorize) const;
+	[[nodiscard]] ChromBinMap remapBins(size_t requestedBinCount, const std::string &chrom) const;
+	[[nodiscard]] std::map<std::string, std::vector<float>> heatmap(const ChromBinMap &rm, const std::vector<std::string> &skip, float winsorize, bool emptiness) const;
+	[[nodiscard]] std::map<std::string, std::vector<float>> emptiness(const ChromBinMap &rm, const std::vector<std::string> &skip, float winsorize) const;
 	// std::map<std::string,std::vector<float>> emptybins(const ChromBinMap& rm, const std::vector<std::string>& skip) const;
 
 	static std::vector<std::string> cluster(const std::map<std::string, std::vector<float>> &data);

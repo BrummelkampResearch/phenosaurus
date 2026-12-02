@@ -301,7 +301,7 @@ class ScreenData
 	ScreenData &operator=(const ScreenData &) = delete;
 	virtual ~ScreenData() = default;
 
-	static std::unique_ptr<ScreenData> load(const std::filesystem::path &dir);
+	[[nodiscard]] static std::unique_ptr<ScreenData> load(const std::filesystem::path &dir);
 
 	virtual void map(const std::string &assembly, unsigned readLength,
 		std::filesystem::path bowtie, std::filesystem::path bowtieIndex,
@@ -312,25 +312,25 @@ class ScreenData
 	void dump_map(const std::string &assembly, unsigned readLength, const std::string &file);
 	void compress_map(const std::string &assembly, unsigned readLength, const std::string &file);
 
-	const std::string &name() const { return mInfo.name; }
-	ScreenType get_type() const { return mInfo.type; }
+	[[nodiscard]] const std::string &name() const { return mInfo.name; }
+	[[nodiscard]] ScreenType get_type() const { return mInfo.type; }
 
 	virtual void addFile(const std::string &name, std::filesystem::path file);
 
 	// convenience, should probably moved elsewhere
-	static std::vector<Insertion> read_insertions(std::filesystem::path file);
-	static uint32_t count_insertions(std::filesystem::path file);
-	static uint32_t count_insertions(const std::string &assembly, unsigned readLength, const std::string &file);
+	[[nodiscard]] static std::vector<Insertion> read_insertions(std::filesystem::path file);
+	[[nodiscard]] static uint32_t count_insertions(std::filesystem::path file);
+	[[nodiscard]] static uint32_t count_insertions(const std::string &assembly, unsigned readLength, const std::string &file);
 
 	// load and save screen_info from the manifest file
-	static screen_info loadManifest(const std::filesystem::path &dir);
+	[[nodiscard]] static screen_info loadManifest(const std::filesystem::path &dir);
 	static void saveManifest(const screen_info &info, const std::filesystem::path &dir);
 	static void refreshManifest(screen_info &info, const std::filesystem::path &dir);
 
-	std::unique_ptr<std::istream> get_bed_file_for_insertions(const std::string &assembly, unsigned readLength, const std::string &file) const;
+	[[nodiscard]] std::unique_ptr<std::istream> get_bed_file_for_insertions(const std::string &assembly, unsigned readLength, const std::string &file) const;
 
   protected:
-	std::vector<Insertion> read_insertions(const std::string &assembly, unsigned readLength, const std::string &file) const;
+	[[nodiscard]] std::vector<Insertion> read_insertions(const std::string &assembly, unsigned readLength, const std::string &file) const;
 	void write_insertions(const std::string &assembly, unsigned readLength, const std::string &file,
 		std::vector<Insertion> &insertions);
 
@@ -346,8 +346,8 @@ class ScreenData
 class IPPAScreenData : public ScreenData
 {
   public:
-	static std::unique_ptr<IPPAScreenData> create(const screen_info &info, const std::filesystem::path &dir);
-	static std::unique_ptr<IPPAScreenData> load(const std::filesystem::path &dir)
+	[[nodiscard]] static std::unique_ptr<IPPAScreenData> create(const screen_info &info, const std::filesystem::path &dir);
+	[[nodiscard]] static std::unique_ptr<IPPAScreenData> load(const std::filesystem::path &dir)
 	{
 		auto result = ScreenData::load(dir);
 		if (result->get_type() != ScreenType::IntracellularPhenotype and result->get_type() != ScreenType::IntracellularPhenotypeActivation)
@@ -360,14 +360,14 @@ class IPPAScreenData : public ScreenData
 		const std::vector<Transcript> &transcripts,
 		std::vector<Insertions> &lowInsertions, std::vector<Insertions> &highInsertions);
 
-	std::tuple<std::vector<uint32_t>, std::vector<uint32_t>, std::vector<uint32_t>, std::vector<uint32_t>>
+	[[nodiscard]] std::tuple<std::vector<uint32_t>, std::vector<uint32_t>, std::vector<uint32_t>, std::vector<uint32_t>>
 	insertions(const std::string &assembly, CHROM chrom, uint32_t start, uint32_t end);
 
-	std::vector<IPDataPoint> dataPoints(const std::string &assembly, const std::string &transcripts, Mode mode,
+	[[nodiscard]] std::vector<IPDataPoint> dataPoints(const std::string &assembly, const std::string &transcripts, Mode mode,
 		bool cutOverlap, const std::string &geneStart, const std::string &geneEnd,
 		Direction direction);
 
-	std::vector<IPDataPoint> dataPoints(const std::vector<Transcript> &transcripts,
+	[[nodiscard]] std::vector<IPDataPoint> dataPoints(const std::vector<Transcript> &transcripts,
 		const std::vector<Insertions> &lowInsertions, const std::vector<Insertions> &highInsertions,
 		Direction direction);
 
@@ -423,24 +423,24 @@ class SLScreenData : public ScreenData
 	SLScreenData(const std::filesystem::path &dir);
 	SLScreenData(const std::filesystem::path &dir, const screen_info &info);
 
-	static std::unique_ptr<IPPAScreenData> create(const screen_info &info, const std::filesystem::path &dir);
+	[[nodiscard]] static std::unique_ptr<IPPAScreenData> create(const screen_info &info, const std::filesystem::path &dir);
 
-	std::array<std::vector<InsertionCount>, 4> loadNormalizedInsertions(const std::string &assembly, unsigned readLength,
+	[[nodiscard]] std::array<std::vector<InsertionCount>, 4> loadNormalizedInsertions(const std::string &assembly, unsigned readLength,
 		const std::vector<Transcript> &transcripts, unsigned groupSize) const;
 
-	std::vector<SLDataPoint> dataPoints(const std::string &assembly, unsigned readLength,
+	[[nodiscard]] std::vector<SLDataPoint> dataPoints(const std::string &assembly, unsigned readLength,
 		const std::vector<Transcript> &transcripts, const std::array<std::vector<InsertionCount>, 4> &controlInsertions, unsigned groupSize,
 		bool normalize_counts);
 
-	std::vector<SLDataPoint> dataPoints(const std::string &assembly, unsigned readLength,
+	[[nodiscard]] std::vector<SLDataPoint> dataPoints(const std::string &assembly, unsigned readLength,
 		const std::vector<Transcript> &transcripts, const SLScreenData &controlData, unsigned groupSize, bool normalize_counts);
 
-	std::vector<std::string> getReplicateNames() const;
-	std::tuple<std::vector<uint32_t>, std::vector<uint32_t>> getInsertionsForReplicate(
+	[[nodiscard]] std::vector<std::string> getReplicateNames() const;
+	[[nodiscard]] std::tuple<std::vector<uint32_t>, std::vector<uint32_t>> getInsertionsForReplicate(
 		const std::string &replicate, const std::string &assembly, CHROM chrom, uint32_t start, uint32_t end) const;
 
   private:
-	static std::vector<InsertionCount> normalize(const std::vector<InsertionCount> &counts,
+	[[nodiscard]] static std::vector<InsertionCount> normalize(const std::vector<InsertionCount> &counts,
 		const std::array<std::vector<InsertionCount>, 4> &controlInsertions, unsigned groupSize);
 
 	void count_insertions(const std::string &replicate, const std::string &assembly, unsigned readLength,

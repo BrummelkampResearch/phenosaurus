@@ -111,69 +111,56 @@ class user_service_error : public std::runtime_error
 class user_service : public zeep::http::user_service
 {
   public:
-	static void init(const std::string &smtp_server, uint16_t smtp_port, const std::string &smtp_user = "", const std::string &smtp_password = "");
+	static void init();
 
-	static user_service &instance();
+	[[nodiscard]] static user_service &instance();
 
 	/// Validate the authorization, returns the validated user. Throws unauthorized_exception in case of failure
 	[[nodiscard]] zeep::http::user_details load_user(const std::string &username) const override;
 
 	// create a password hash
-	static std::string create_password_hash(const std::string &password);
+	[[nodiscard]] static std::string create_password_hash(const std::string &password);
 
 	// --------------------------------------------------------------------
 
-	bool user_exists(const std::string &username);
-	std::vector<user> get_all_users();
-	std::vector<group> get_all_groups();
+	[[nodiscard]] bool user_exists(const std::string &username);
+	[[nodiscard]] std::vector<user> get_all_users();
+	[[nodiscard]] std::vector<group> get_all_groups();
 
 	// --------------------------------------------------------------------
 
-	uint32_t create_user(const user &user);
-	user retrieve_user(uint32_t id);
-	user retrieve_user(const std::string &name);
-	user retrieve_user_by_email(const std::string &email);
+	[[nodiscard]] uint32_t create_user(const user &user);
+	[[nodiscard]] user retrieve_user(uint32_t id);
+	[[nodiscard]] user retrieve_user(const std::string &name);
+	[[nodiscard]] user retrieve_user_by_email(const std::string &email);
 	void update_user(uint32_t id, const user &user);
 	void delete_user(uint32_t id);
 
-	uint32_t create_group(const group &group);
-	group retrieve_group(uint32_t id);
+	[[nodiscard]] uint32_t create_group(const group &group);
+	[[nodiscard]] group retrieve_group(uint32_t id);
 	void update_group(uint32_t id, group group);
 	void delete_group(uint32_t id);
 
-	static bool isValidUsername(const std::string &name);
-	static bool isValidPassword(const std::string &password);
-	static bool isValidEmail(const std::string &email);
+	[[nodiscard]] static bool isValidUsername(const std::string &name);
+	[[nodiscard]] static bool isValidPassword(const std::string &password);
+	[[nodiscard]] static bool isValidEmail(const std::string &email);
 
-	bool isExistingEmail(const std::string &email);
+	[[nodiscard]] bool isExistingEmail(const std::string &email);
 
-	zeep::http::reply reset_password(const user &user);
-	user retrieve_user_for_password_request_token(const std::string &token, const std::string &username);
+	[[nodiscard]] zeep::http::reply reset_password(const user &user);
+	[[nodiscard]] user retrieve_user_for_password_request_token(const std::string &token, const std::string &username);
 
-	static std::string generate_password();
+	[[nodiscard]] static std::string generate_password();
 
   private:
-	user_service(std::string smtp_server, uint16_t smtp_port, std::string smtp_user, std::string smtp_password)
-		: m_smtp_server(std::move(smtp_server))
-		, m_smtp_port(smtp_port)
-		, m_smtp_user(std::move(smtp_user))
-		, m_smtp_password(std::move(smtp_password))
-	{
-	}
+	user_service() = default;
 
 	void fill_allowed_screens_cache();
 
 	std::mutex m_mutex;
 	std::map<std::string, std::set<std::string>> m_allowed_screens_per_user_cache;
 
-	// for sending out new passwords
-	std::string m_smtp_server;
-	unsigned short m_smtp_port;
-	std::string m_smtp_user;
-	std::string m_smtp_password;
-
 	// List of valid reset password requests
-
 	struct reset_request_entry
 	{
 		std::chrono::system_clock::time_point valid_until;
@@ -182,6 +169,7 @@ class user_service : public zeep::http::user_service
 	};
 
 	std::vector<reset_request_entry> m_reset_requests;
+	std::mutex m_reset_mutex;
 
 	static std::unique_ptr<user_service> s_instance;
 };
@@ -195,7 +183,7 @@ class user_service_controller : public zeep::http::login_controller
 
 	[[nodiscard]] zeem::document load_login_form(const zeep::http::request &req) const override;
 
-	zeep::http::reply get_reset_pw(const zeep::http::scope &scope);
+	zeep::http::reply get_reset_pw(const zeep::http::scope &scope, std::optional<std::string> token, std::optional<std::string> user);
 	zeep::http::reply post_reset_pw(const zeep::http::scope &scope, const std::string &username, const std::string &email);
 	zeep::http::reply post_reset_change_pw(const zeep::http::scope &scope, const std::string &token,
 		const std::string &username, const std::string &newPassword, const std::string &newPassword2);

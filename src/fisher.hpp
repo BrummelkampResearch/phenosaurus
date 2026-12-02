@@ -37,17 +37,17 @@ class FishersExactTest
   public:
 	FishersExactTest(long v[2][2], FisherAlternative alternative = FisherAlternative::TwoSided);
 
-	double pvalue() const			{ return m_pvalue; }
-	double oddsRatio() const		{ return m_oddsRatio; }
+	[[nodiscard]] double pvalue() const			{ return m_pvalue; }
+	[[nodiscard]] double oddsRatio() const		{ return m_oddsRatio; }
 
   private:
 	double m_pvalue;
 	double m_oddsRatio;
 };
 
-double fisherTest2x2(long v[2][2], FisherAlternative alternative = FisherAlternative::TwoSided);
+[[nodiscard]] double fisherTest2x2(long v[2][2], FisherAlternative alternative = FisherAlternative::TwoSided);
 
 /// Adjust p-values using the Benjamini-Hochberg procedure.
 /// Invalid or missing p-values (non-finite, negative, or greater than 1)
 /// are excluded from the correction and returned as 1.0.
-std::vector<double> adjustFDR_BH(const std::vector<double>& p);
+[[nodiscard]] std::vector<double> adjustFDR_BH(const std::vector<double>& p);

@@ -86,7 +86,7 @@ static_assert(sizeof(Insertion) == 8);
 class bowtie_parameters
 {
   public:
-	static bowtie_parameters &instance()
+	[[nodiscard]] static bowtie_parameters &instance()
 	{
 		if (not s_instance)
 			throw std::logic_error("You should initialize the bowtie parameters before using them");
@@ -99,8 +99,8 @@ class bowtie_parameters
 		s_instance.reset(new bowtie_parameters(bowtie, threads, trimLength, assembly, assemblyIndices));
 	}
 
-	std::filesystem::path bowtie() const { return m_bowtie; }
-	std::filesystem::path bowtieIndex(const std::string &assembly) const
+	[[nodiscard]] std::filesystem::path bowtie() const { return m_bowtie; }
+	[[nodiscard]] std::filesystem::path bowtieIndex(const std::string &assembly) const
 	{
 		auto ai = m_assemblyIndices.find(assembly);
 		if (ai == m_assemblyIndices.end())
@@ -108,11 +108,11 @@ class bowtie_parameters
 
 		return ai->second;
 	}
-	unsigned threads() const { return m_threads; }
-	unsigned trimLength() const { return m_trimLength; }
+	[[nodiscard]] unsigned threads() const { return m_threads; }
+	[[nodiscard]] unsigned trimLength() const { return m_trimLength; }
 
 	/// \brief The default assembly to use.
-	const std::string &assembly() const { return m_assembly; }
+	[[nodiscard]] const std::string &assembly() const { return m_assembly; }
 
   private:
 	bowtie_parameters(std::filesystem::path bowtie, unsigned threads, unsigned trimLength,
@@ -137,10 +137,10 @@ class bowtie_parameters
 // --------------------------------------------------------------------
 
 /// \brief Return the version string of the specified bowtie executable
-std::string bowtieVersion(std::filesystem::path bowtie);
+[[nodiscard]] std::string bowtieVersion(std::filesystem::path bowtie);
 
 /// \brief First version of runBowtie, with all the possible parameters
-std::vector<Insertion> runBowtie(const std::filesystem::path &bowtie,
+[[nodiscard]] std::vector<Insertion> runBowtie(const std::filesystem::path &bowtie,
 	const std::filesystem::path &bowtieIndex, const std::filesystem::path &fastq,
 	const std::filesystem::path &logFile, unsigned threads, unsigned trimLength);
 

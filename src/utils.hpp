@@ -35,5 +35,5 @@ void parallel_for(size_t N, std::function<void(size_t)> &&f);
 
 // --------------------------------------------------------------------
 
-int get_terminal_width();
-std::string get_user_name();
+[[nodiscard]] int get_terminal_width();
+[[nodiscard]] std::string get_user_name();

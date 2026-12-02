@@ -42,7 +42,7 @@ class screen_data_cache
 
 	virtual ~screen_data_cache();
 
-	bool is_for(ScreenType type, const std::string &assembly, short trim_length, const std::string &transcript_selection,
+	[[nodiscard]] bool is_for(ScreenType type, const std::string &assembly, short trim_length, const std::string &transcript_selection,
 		Mode mode, bool cutOverlap, const std::string &geneStart, const std::string &geneEnd) const
 	{
 		return m_type == type and m_assembly == assembly and m_trim_length == trim_length and
@@ -50,12 +50,12 @@ class screen_data_cache
 		       m_mode == mode and m_cutOverlap == cutOverlap and m_geneStart == geneStart and m_geneEnd == geneEnd;
 	}
 
-	bool is_up_to_date() const;
+	[[nodiscard]] bool is_up_to_date() const;
 
-	virtual std::filesystem::path get_cache_file_path(const std::string &screen_name) const = 0;
-	virtual bool contains_data_for_screen(const std::string &screen) const = 0;
+	[[nodiscard]] virtual std::filesystem::path get_cache_file_path(const std::string &screen_name) const = 0;
+	[[nodiscard]] virtual bool contains_data_for_screen(const std::string &screen) const = 0;
 
-	const std::vector<Transcript> &get_transcripts() const { return m_transcripts; }
+	[[nodiscard]] const std::vector<Transcript> &get_transcripts() const { return m_transcripts; }
 
   protected:
 	struct cached_screen
@@ -204,7 +204,7 @@ class ip_screen_data_cache : public screen_data_cache
 		return screen_data_cache::is_for(type, assembly, trim_length, transcript_selection, mode, cutOverlap, geneStart, geneEnd) and m_direction == direction;
 	}
 
-	bool contains_data_for_screen(const std::string &screen) const override
+	[[nodiscard]] bool contains_data_for_screen(const std::string &screen) const override
 	{
 		auto si = std::find_if(m_screens.begin(), m_screens.end(), [screen](auto &si)
 			{ return si.name == screen; });
@@ -218,7 +218,7 @@ class ip_screen_data_cache : public screen_data_cache
 	std::vector<similar_data_point> find_similar(const std::string &gene, float pvCutOff, float zscoreCutOff);
 	std::vector<cluster> find_clusters(float pvCutOff, size_t minPts, float eps, size_t NNs);
 
-	virtual std::filesystem::path get_cache_file_path(const std::string &screen_name) const override;
+	[[nodiscard]] virtual std::filesystem::path get_cache_file_path(const std::string &screen_name) const override;
 
   private:
 	struct data_point
@@ -314,7 +314,7 @@ class sl_screen_data_cache : public screen_data_cache
 
 	~sl_screen_data_cache();
 
-	bool contains_data_for_screen(const std::string &screen) const override
+	[[nodiscard]] bool contains_data_for_screen(const std::string &screen) const override
 	{
 		auto si = std::find_if(m_screens.begin(), m_screens.end(), [screen](auto &si)
 			{ return si.name == screen; });
@@ -328,9 +328,9 @@ class sl_screen_data_cache : public screen_data_cache
 	// std::vector<similar_data_point> find_similar(const std::string& gene, float pvCutOff, float zscoreCutOff);
 	// std::vector<cluster> find_clusters(float pvCutOff, size_t minPts, float eps, size_t NNs);
 
-	virtual std::filesystem::path get_cache_file_path(const std::string &screen_name) const override;
+	[[nodiscard]] virtual std::filesystem::path get_cache_file_path(const std::string &screen_name) const override;
 
-	bool is_for(ScreenType type, const std::string &assembly, short trim_length, const std::string &transcript_selection,
+	[[nodiscard]] bool is_for(ScreenType type, const std::string &assembly, short trim_length, const std::string &transcript_selection,
 		Mode mode, bool cutOverlap, const std::string &geneStart, const std::string &geneEnd, bool normalize_counts) const
 	{
 		return screen_data_cache::is_for(type, assembly, trim_length, transcript_selection, mode, cutOverlap, geneStart, geneEnd) and m_normalize_counts == normalize_counts;
@@ -362,33 +362,34 @@ struct user;
 class screen_service
 {
   public:
-	static void init(const std::string &screen_data_dir, const std::string &transcripts_dir);
+	static void init(const std::string &screen_data_dir, const std::string &transcripts_dir, bool is_public);
 
-	static screen_service &instance();
+	[[nodiscard]] static screen_service &instance();
 
-	const std::filesystem::path &get_screen_data_dir() const { return m_screen_data_dir; }
-	const std::filesystem::path &get_transcripts_dir() const { return m_transcripts_dir; }
+	[[nodiscard]] const std::filesystem::path &get_screen_data_dir() const { return m_screen_data_dir; }
+	[[nodiscard]] const std::filesystem::path &get_transcripts_dir() const { return m_transcripts_dir; }
 
-	std::vector<screen_info> get_all_screens() const;
-	std::vector<screen_info> get_all_screens_for_type(ScreenType type) const;
-	std::vector<screen_info> get_all_screens_for_user(const std::string &user) const;
-	std::vector<screen_info> get_all_screens_for_user_and_type(const std::string &user, ScreenType type) const;
-	std::vector<screen_info> get_all_public_screens_for_type(ScreenType type) const;
+	[[nodiscard]] std::vector<screen_info> get_all_screens() const;
+	[[nodiscard]] std::vector<screen_info> get_all_screens_for_type(ScreenType type) const;
+	[[nodiscard]] std::vector<screen_info> get_all_screens_for_user(const std::string &user) const;
+	[[nodiscard]] std::vector<screen_info> get_all_screens_for_user_and_type(const std::string &user, ScreenType type) const;
+	[[nodiscard]] std::vector<screen_info> get_all_public_screens_for_type(ScreenType type) const;
 
 	// return list of allowed screens based on user info (name, groups)
-	std::set<std::string> get_allowed_screens_for_user(const user &user) const;
+	[[nodiscard]] std::set<std::string> get_allowed_screens_for_user(const user &user) const;
 
-	bool exists(const std::string &name) const noexcept;
-	static bool is_valid_name(const std::string &name);
+	[[nodiscard]] bool exists(const std::string &name) const noexcept;
+	[[nodiscard]] static bool is_valid_name(const std::string &name);
 
-	screen_info retrieve_screen(const std::string &name) const;
-	bool is_owner(const std::string &name, const std::string &username) const;
-	bool is_allowed(const std::string &screenname, const std::string &username) const;
+	[[nodiscard]] screen_info retrieve_screen(const std::string &name) const;
+	/// Returns true if the credentials belong to the screen owner or an admin.
+	[[nodiscard]] bool is_owner(const std::string &name, const zeep::el::object &credentials) const;
+	[[nodiscard]] bool is_allowed(const std::string &screenname, const zeep::el::object &credentials) const;
 
-	screen_description get_description(const std::string &name, const std::string &assembly, short trim_length) const;
-	uint32_t count_insertions(const std::string &name, const std::string &assembly, short trim_length, const std::string &file) const;
+	[[nodiscard]] screen_description get_description(const std::string &name, const std::string &assembly, short trim_length) const;
+	[[nodiscard]] uint32_t count_insertions(const std::string &name, const std::string &assembly, short trim_length, const std::string &file) const;
 
-	std::unique_ptr<ScreenData> create_screen(const screen_info &screen);
+	[[nodiscard]] std::unique_ptr<ScreenData> create_screen(const screen_info &screen);
 	void update_screen(const std::string &name, const screen_info &screen);
 	void delete_screen(const std::string &name);
 
@@ -397,17 +398,17 @@ class screen_service
 	void refresh_manifest_all();
 
 	template <typename ScreenDataType>
-	std::unique_ptr<ScreenDataType> load_screen(const std::string &screen)
+	[[nodiscard]] std::unique_ptr<ScreenDataType> load_screen(const std::string &screen)
 	{
 		return std::make_unique<ScreenDataType>(m_screen_data_dir / screen);
 	}
 
-	std::shared_ptr<ip_screen_data_cache> get_screen_data(ScreenType type,
+	[[nodiscard]] std::shared_ptr<ip_screen_data_cache> get_screen_data(ScreenType type,
 		const std::string &assembly, short trim_length, const std::string &transcript_selection,
 		Mode mode, bool cutOverlap, const std::string &geneStart, const std::string &geneEnd,
 		Direction direction);
 
-	std::shared_ptr<sl_screen_data_cache> get_screen_data(
+	[[nodiscard]] std::shared_ptr<sl_screen_data_cache> get_screen_data(
 		const std::string &assembly, short trim_length, const std::string &transcript_selection,
 		Mode mode, bool cutOverlap, const std::string &geneStart, const std::string &geneEnd,
 		bool normalizeCounts);
@@ -421,10 +422,11 @@ class screen_service
 	void screen_mapped(const std::unique_ptr<ScreenData> &screen);
 
 	// configurable transcripts
-	std::vector<std::string> get_all_transcripts() const;
+	[[nodiscard]] std::vector<std::string> get_all_transcripts() const;
 
   private:
-	screen_service(const std::string &screen_data_dir, const std::string &transcripts_dir);
+	screen_service(const std::string &screen_data_dir, const std::string &transcripts_dir,
+		bool is_public);
 
 	std::filesystem::path m_screen_data_dir, m_transcripts_dir;
 	std::mutex m_mutex;
@@ -432,6 +434,8 @@ class screen_service
 	std::list<std::shared_ptr<sl_screen_data_cache>> m_sl_data_cache;
 
 	static std::unique_ptr<screen_service> s_instance;
+
+	bool m_is_public;
 };
 
 template <>
@@ -460,5 +464,5 @@ class screen_controller : public zeep::http::html_controller
 	bool validateFastQFile(const std::string &filename);
 	bool validateScreenName(const std::string &name);
 
-	void map_screen(const std::string &screen, const std::string &assembly);
+	void map_screen(const zeep::http::scope &scope, const std::string &screen, const std::string &assembly);
 };

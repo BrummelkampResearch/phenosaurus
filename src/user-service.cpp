@@ -32,9 +32,11 @@
 #include "screen-service.hpp"
 
 #include <chrono>
+#include <exception>
 #include <format>
 #include <mailio/message.hpp>
 #include <mailio/smtp.hpp>
+#include <mutex>
 #include <random>
 #include <sstream>
 #include <stdexcept>
@@ -49,7 +51,7 @@
 // --------------------------------------------------------------------
 
 const int
-	kIterations = 30000,
+	kIterations = 600'000,
 	kKeyLength = 32;
 
 // --------------------------------------------------------------------
@@ -178,9 +180,9 @@ std::string askPasswordSimple()
 
 std::unique_ptr<user_service> user_service::s_instance;
 
-void user_service::init(const std::string &smtp_server, uint16_t smtp_port, const std::string &smtp_user, const std::string &smtp_password)
+void user_service::init()
 {
-	s_instance.reset(new user_service(smtp_server, smtp_port, smtp_user, smtp_password));
+	s_instance.reset(new user_service());
 }
 
 user_service &user_service::instance()
@@ -751,10 +753,7 @@ std::string user_service::generate_password()
 zeep::http::reply user_service::reset_password(const user &user)
 {
 	auto now = std::chrono::system_clock::now();
-
-	// Clean up old requests first, and all older outstanding requests
-	std::erase_if(m_reset_requests, [now, username = user.username](const reset_request_entry &e)
-		{ return e.valid_until < now or e.username == username; });
+	auto &config = mcfp::config::instance();
 
 	reset_request_entry reset_request{
 		.valid_until = now + std::chrono::minutes(15),
@@ -762,11 +761,18 @@ zeep::http::reply user_service::reset_password(const user &user)
 		.secret = zeep::encode_base64url(zeep::random_hash())
 	};
 
-	m_reset_requests.emplace_back(reset_request);
+	{
+		std::scoped_lock lock(m_reset_mutex);
+
+		// Clean up old requests first, and all older outstanding requests
+		std::erase_if(m_reset_requests, [now, username = user.username](const reset_request_entry &e)
+			{ return e.valid_until < now or e.username == username; });
+	}
+
+	std::string from = config.get_optional("smtp-from").value_or("phenosaurus@nki.nl");
 
 	mailio::message msg;
-	// msg.add_from(mailio::mail_address("Phenosaurus User Management Service", "phenosaurus@nki.nl"));
-	msg.add_from(mailio::mail_address("Phenosaurus User Management Service", "maarten@hekkelman.com"));
+	msg.add_from(mailio::mail_address("Phenosaurus User Management Service", from));
 	msg.add_recipient(mailio::mail_address("Phenosaurus user", user.email));
 	msg.subject("Request password reset for Phenosaurus");
 
@@ -779,7 +785,9 @@ zeep::http::reply user_service::reset_password(const user &user)
 	{
 		auto i = line.find("^1");
 		if (i != std::string::npos)
-			line.replace(i, 2, std::format("https://phenosaurus.rhpc.nki.nl/reset-password?token={}", reset_request.secret));
+			line.replace(i, 2, std::format("{}/reset-password?token={}&user={}",
+			config.get_optional("context").value_or("https://phenosaurus.rhpc.nki.nl"),
+			reset_request.secret, user.username));
 		content << line << '\n';
 	}
 
@@ -787,26 +795,28 @@ zeep::http::reply user_service::reset_password(const user &user)
 	msg.content_type(mailio::mime::media_type_t::TEXT, "plain", "utf-8");
 	msg.content_transfer_encoding(mailio::mime::content_transfer_encoding_t::BINARY);
 
-	if (m_smtp_port == 25)
+	std::string smtp_user, smtp_password;
+
+	if (config.has("smtp-user"))
+		smtp_user = config.get("smtp-user");
+
+	if (config.has("smtp-password"))
+		smtp_password = config.get("smtp-password");
+
+	auto smtp_host = config.get("smtp-server");
+	auto smtp_port = config.get<uint16_t>("smtp-port");
+
+	mailio::smtp conn(smtp_host, smtp_port);
+	conn.authenticate(smtp_user, smtp_password,
+		smtp_user.empty() ? mailio::smtp::auth_method_t::NONE : mailio::smtp::auth_method_t::LOGIN);
+	conn.submit(msg);
+
 	{
-		mailio::smtp conn(m_smtp_server, m_smtp_port);
-		conn.authenticate(m_smtp_user, m_smtp_password, m_smtp_user.empty() ? mailio::smtp::auth_method_t::NONE : mailio::smtp::auth_method_t::LOGIN);
-		conn.submit(msg);
+		std::scoped_lock lock(m_reset_mutex);
+		m_reset_requests.emplace_back(reset_request);
 	}
-	else if (m_smtp_port == 465)
-	{
-		mailio::smtps conn(m_smtp_server, m_smtp_port);
-		conn.authenticate(m_smtp_user, m_smtp_password, m_smtp_user.empty() ? mailio::smtps::auth_method_t::NONE : mailio::smtps::auth_method_t::LOGIN);
-		conn.submit(msg);
-	}
-	else if (m_smtp_port == 587 and not m_smtp_user.empty())
-	{
-		mailio::smtps conn(m_smtp_server, m_smtp_port);
-		conn.authenticate(m_smtp_user, m_smtp_password, mailio::smtps::auth_method_t::START_TLS);
-		conn.submit(msg);
-	}
-	else
-		throw std::runtime_error("Unable to send message, smtp configuration error");
+
+	zeep::log_manager::error_log()->debug("E-mail with password reset link sent to user {}", user.username);
 
 	return zeep::http::reply::redirect("/");
 }
@@ -814,6 +824,8 @@ zeep::http::reply user_service::reset_password(const user &user)
 user user_service::retrieve_user_for_password_request_token(const std::string &token, const std::string &username)
 {
 	auto now = std::chrono::system_clock::now();
+
+	std::unique_lock lock(m_reset_mutex);
 
 	// Clean up old requests first
 	std::erase_if(m_reset_requests, [now](const reset_request_entry &e)
@@ -825,6 +837,8 @@ user user_service::retrieve_user_for_password_request_token(const std::string &t
 		{
 			std::erase_if(m_reset_requests, [username](const reset_request_entry &e)
 				{ return e.username == username; });
+
+			lock.unlock();
 
 			return retrieve_user(username);
 		}
@@ -838,7 +852,7 @@ user user_service::retrieve_user_for_password_request_token(const std::string &t
 user_service_controller::user_service_controller()
 	: zeep::http::login_controller()
 {
-	map_get("reset-password", &user_service_controller::get_reset_pw);
+	map_get("reset-password", &user_service_controller::get_reset_pw, "token", "user");
 	map_post("reset-password", &user_service_controller::post_reset_pw, "username", "email");
 	map_post("reset-change-password", &user_service_controller::post_reset_change_pw,
 		"token", "username", "new-password", "new-password-2");
@@ -870,14 +884,16 @@ zeem::document user_service_controller::load_login_form(const zeep::http::reques
 	return doc;
 }
 
-zeep::http::reply user_service_controller::get_reset_pw(const zeep::http::scope &scope)
+zeep::http::reply user_service_controller::get_reset_pw(const zeep::http::scope &scope, std::optional<std::string> token, std::optional<std::string> user)
 {
 	zeep::http::scope sub(scope);
 
-	if (auto token = scope.get_parameter("token"); token.has_value())
+	if (token)
 	{
 		sub.put("dialog", "reset-change");
 		sub.put("token", *token);
+		if (user)
+			sub.put("username", *user);
 		return get_template_processor().create_reply_from_template("index", sub);
 	}
 
@@ -887,13 +903,32 @@ zeep::http::reply user_service_controller::get_reset_pw(const zeep::http::scope 
 
 zeep::http::reply user_service_controller::post_reset_pw(const zeep::http::scope &scope, const std::string &username, const std::string &email)
 {
+	zeep::log_manager::error_log()->info("Requesting reset password for user {}", username);
+
 	auto &userService = user_service::instance();
 
-	if (userService.isExistingEmail(email))
+	try
 	{
-		auto user = userService.retrieve_user_by_email(email);
-		if (user.username == username)
-			return userService.reset_password(user);
+		if (userService.isExistingEmail(email))
+		{
+			auto user = userService.retrieve_user_by_email(email);
+			if (user.username == username)
+				return userService.reset_password(user);
+			else
+				zeep::log_manager::error_log()->info("Request failed for {}, e-mail is not valid", username);
+		}
+	}
+	catch (const std::exception &ex)
+	{
+		zeep::log_manager::error_log()->info("Error in post reset password for {}: {}", username, ex.what());
+
+		zeep::http::scope sub(scope);
+		zeep::el::object msg{
+			{ "head", "Failed to reset password" },
+			{"description", "Resetting the password failed, please retry or contact the adminstrator if the error persists" }
+		};
+		sub.put("error", std::move(msg));
+		return get_template_processor().create_reply_from_template("error", sub);
 	}
 
 	return zeep::http::reply::redirect("/");
@@ -904,18 +939,24 @@ zeep::http::reply user_service_controller::post_reset_change_pw(const zeep::http
 {
 	try
 	{
+		zeep::log_manager::error_log()->info("Attempt to reset password for user {}", username);
+
 		auto &userService = user_service::instance();
 
 		bool newPWValid = user_service::isValidPassword(newPassword), newPWValid2 = newPassword == newPassword2;
 
-		auto user = userService.retrieve_user_for_password_request_token(token, username);
-
 		if (newPWValid and newPWValid2)
 		{
+			auto user = userService.retrieve_user_for_password_request_token(token, username);
+
 			user.password = newPassword;
 			userService.update_user(user.id, user);
 
-			return zeep::http::reply::redirect("/login");
+			zeep::log_manager::error_log()->debug("Password reset for user {}", username);
+
+			auto reply = zeep::http::reply::redirect("/");
+			get_server()->get_security_context().add_authorization_headers(reply, userService.load_user(username));
+			return reply;
 		}
 
 		auto &req = scope.get_request();
@@ -923,7 +964,9 @@ zeep::http::reply user_service_controller::post_reset_change_pw(const zeep::http
 		auto uri = get_prefixless_path(req);
 
 		sub.put("baseuri", uri.string());
-		sub.put("dialog", "reset-password");
+		sub.put("dialog", "reset-change");
+		sub.put("token", token);
+		sub.put("username", username);
 
 		auto &tp = m_server->get_template_processor();
 
@@ -942,7 +985,7 @@ zeep::http::reply user_service_controller::post_reset_change_pw(const zeep::http
 
 		auto new_pw_field2 = doc.find_first("//input[@name='new-password-2']");
 		if (not newPWValid2)
-			new_pw_field2->set_attribute("class", new_pw_field->get_attribute("class") + " is-invalid");
+			new_pw_field2->set_attribute("class", new_pw_field2->get_attribute("class") + " is-invalid");
 
 		for (auto i_uri : doc.find("//input[@name='uri']"))
 			i_uri->set_attribute("value", uri.string());
@@ -953,6 +996,8 @@ zeep::http::reply user_service_controller::post_reset_change_pw(const zeep::http
 	}
 	catch (const user_service_error &ex)
 	{
+		zeep::log_manager::error_log()->info("Resetting password for {} failed: {}", username, ex.what());
+
 		zeep::http::scope sub(scope);
 
 		zeep::el::object error{
@@ -985,6 +1030,8 @@ zeep::http::reply user_service_controller::post_change_pw(const zeep::http::scop
 
 	if (oldPWValid and newPWValid and newPWValid2)
 	{
+		zeep::log_manager::error_log()->info("Password changed for user {}", user.username);
+
 		user.password = newPassword;
 		userService.update_user(user.id, user);
 
@@ -1019,7 +1066,7 @@ zeep::http::reply user_service_controller::post_change_pw(const zeep::http::scop
 
 	auto new_pw_field2 = doc.find_first("//input[@name='new-password-2']");
 	if (not newPWValid2)
-		new_pw_field2->set_attribute("class", new_pw_field->get_attribute("class") + " is-invalid");
+		new_pw_field2->set_attribute("class", new_pw_field2->get_attribute("class") + " is-invalid");
 
 	for (auto i_uri : doc.find("//input[@name='uri']"))
 		i_uri->set_attribute("value", uri.string());
@@ -1223,16 +1270,7 @@ int passwd_main(int argc, char *const argv[])
 
 	// --------------------------------------------------------------------
 
-	std::string smtpServer = config.get("smtp-server");
-	uint16_t smtpPort = config.get<uint16_t>("smtp-port");
-	std::string smtpUser, smtpPassword;
-	if (config.has("smtp-user"))
-		smtpUser = config.get("smtp-user");
-	if (config.has("smtp-password"))
-		smtpPassword = config.get("smtp-password");
-
-	user_service::init(smtpServer, smtpPort, smtpUser, smtpPassword);
-
+	user_service::init();
 	auto &user_service = user_service::instance();
 
 	// --------------------------------------------------------------------
@@ -1263,7 +1301,7 @@ int passwd_main(int argc, char *const argv[])
 		user.active = zeep::iequals(ask("User is active [Y/n]", "y"), "y");
 		user.admin = zeep::iequals(ask("User is administrator [y/N]", "n"), "y");
 
-		user_service.create_user(user);
+		(void)user_service.create_user(user);
 	}
 
 	return 0;

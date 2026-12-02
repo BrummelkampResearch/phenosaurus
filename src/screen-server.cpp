@@ -37,11 +37,11 @@
 #include <system_error>
 #include <utility>
 #include <zeem/serialize.hpp>
+#include <zeep/el/serializer.hpp>
 #include <zeep/exception.hpp>
 #include <zeep/http/html-controller.hpp>
 #include <zeep/http/login-controller.hpp>
 #include <zeep/http/server.hpp>
-#include <zeep/el/serializer.hpp>
 #include <zeep/http/status.hpp>
 
 namespace fs = std::filesystem;
@@ -55,8 +55,8 @@ class sa_strings_object : public zh::expression_utility_object<sa_strings_object
   public:
 	static constexpr const char *name() { return "strings"; }
 
-	virtual zh::object evaluate(const zh::scope &scope, const std::string &methodName,
-		const std::vector<zh::object> &parameters) const
+	[[nodiscard]] zh::object evaluate(const zh::scope &scope, const std::string &methodName,
+		const std::vector<zh::object> &parameters) const override
 	{
 		zh::object result;
 
@@ -93,7 +93,7 @@ class sa_list_object : public zh::expression_utility_object<sa_list_object>
   public:
 	static constexpr const char *name() { return "list"; }
 
-	virtual zh::object evaluate(const zh::scope &scope, const std::string &methodName,
+	[[nodiscard]] virtual zh::object evaluate(const zh::scope &scope, const std::string &methodName,
 		const std::vector<zh::object> &parameters) const
 	{
 		zh::object result = false;
@@ -159,8 +159,11 @@ class IPScreenRestController : public zh::controller
 		bool cutOverlap, const std::string &geneStart, const std::string &geneEnd,
 		Direction direction);
 
-	zeep::el::object screenDescription(const std::string &screen, std::optional<std::string> assembly)
+	zeep::el::object screenDescription(const zeep::http::scope &scope, const std::string &screen, std::optional<std::string> assembly)
 	{
+		if (not screen_service::instance().is_allowed(screen, scope.get_credentials()))
+			throw std::system_error(zeep::http::status_type::forbidden);
+
 		auto desc = screen_service::instance().get_description(screen, assembly.value_or("hg38"), 50);
 		return zeep::el::to_object(desc);
 	}
@@ -188,7 +191,7 @@ class IPScreenRestController : public zh::controller
 		const std::string &assembly, const std::string &transcripts_selection, Mode mode,
 		bool cutOverlap, const std::string &geneStart, const std::string &geneEnd);
 
-	zeep::http::reply getBED(const std::string &screen, const std::string &channel, const std::string &assembly);
+	zeep::http::reply getBED(const zeep::http::scope &scope, const std::string &screen, const std::string &channel, const std::string &assembly);
 
 	fs::path mScreenDir;
 	ScreenType mType;
@@ -198,7 +201,7 @@ std::vector<ip_data_point> IPScreenRestController::screenData(const zeep::http::
 	const std::string &assembly, const std::string &transcripts_selection, Mode mode,
 	bool cutOverlap, const std::string &geneStart, const std::string &geneEnd, Direction direction)
 {
-	if (not screen_service::instance().is_allowed(screen, scope.get_credentials()["username"].get<std::string>()))
+	if (not screen_service::instance().is_allowed(screen, scope.get_credentials()))
 		throw std::system_error(zeep::http::status_type::forbidden);
 
 	// return screen_service::instance().get_data_points(mType, screen, assembly, 50, transcripts_selection, mode, cutOverlap, geneStart, geneEnd, direction);
@@ -220,7 +223,7 @@ std::vector<gene_uniqueness> IPScreenRestController::uniqueness(const zeep::http
 	bool cutOverlap, const std::string &geneStart, const std::string &geneEnd, Direction direction, float pvCutOff,
 	bool singlesided)
 {
-	if (not screen_service::instance().is_allowed(screen, scope.get_credentials()["username"].get<std::string>()))
+	if (not screen_service::instance().is_allowed(screen, scope.get_credentials()))
 		throw std::system_error(zeep::http::status_type::forbidden);
 
 	auto dp = screen_service::instance().get_screen_data(mType, assembly, 50, transcripts_selection, mode, cutOverlap, geneStart, geneEnd, direction);
@@ -257,7 +260,7 @@ Region IPScreenRestController::geneInfo(const zeep::http::scope &scope, const st
 	const std::string &assembly, const std::string &transcripts_selection, Mode mode,
 	bool cutOverlap, const std::string &geneStart, const std::string &geneEnd)
 {
-	if (not screen_service::instance().is_allowed(screen, scope.get_credentials()["username"].get<std::string>()))
+	if (not screen_service::instance().is_allowed(screen, scope.get_credentials()))
 		throw std::system_error(zeep::http::status_type::forbidden);
 
 	const int kWindowSize = 4000;
@@ -361,8 +364,12 @@ Region IPScreenRestController::geneInfo(const zeep::http::scope &scope, const st
 	return result;
 }
 
-zeep::http::reply IPScreenRestController::getBED(const std::string &screen, const std::string &channel, const std::string &assembly)
+zeep::http::reply IPScreenRestController::getBED(const zeep::http::scope &scope, const std::string &screen,
+	const std::string &channel, const std::string &assembly)
 {
+	if (not screen_service::instance().is_allowed(screen, scope.get_credentials()))
+		throw std::system_error(zeep::http::status_type::forbidden);
+
 	zeep::http::reply rep(zeep::http::status_type::ok, { 1, 1 });
 
 	auto data = IPPAScreenData::load(mScreenDir / screen);
@@ -413,7 +420,7 @@ class ScreenHtmlControllerBase : public zh::html_controller
 		auto s = m_is_public
 		             ? screen_service::instance().get_all_public_screens_for_type(mType)
 		         : scope.has_role("ADMIN") ? screen_service::instance().get_all_screens_for_type(mType)
-		                             : screen_service::instance().get_all_screens_for_user_and_type(credentials["username"].get<std::string>(), mType);
+		                                   : screen_service::instance().get_all_screens_for_user_and_type(credentials["username"].get<std::string>(), mType);
 
 		std::ranges::sort(s, sort_screen);
 
@@ -546,21 +553,23 @@ class SLScreenRestController : public zh::controller
 			"gene", "assembly", "transcripts", "mode", "cut-overlap", "gene-start", "gene-end", "direction");
 	}
 
-	std::vector<sl_data_point> screenData(const std::string &screen, const std::string &assembly, const std::string &transcript_selection, const std::string &control,
+	std::vector<sl_data_point> screenData(const zeep::http::scope &scope, const std::string &screen, const std::string &assembly, const std::string &transcript_selection, const std::string &control,
 		Mode mode, bool cutOverlap, const std::string &geneStart, const std::string &geneEnd, Direction direction, std::optional<bool> normalize);
 
-	zeep::el::object screenDescription(const std::string &screen, std::optional<std::string> assembly)
+	zeep::el::object screenDescription(const zeep::http::scope &scope, const std::string &screen, std::optional<std::string> assembly)
 	{
-		auto desc = screen_service::instance().get_description(screen, assembly.value_or("hg38"), 50);
+		if (not screen_service::instance().is_allowed(screen, scope.get_credentials()))
+			throw std::system_error(zeep::http::status_type::forbidden);
 
+		auto desc = screen_service::instance().get_description(screen, assembly.value_or("hg38"), 50);
 		return zeep::el::to_object(desc);
 	}
 
 	Region geneInfo(const zeep::http::scope &scope, const std::string &gene, const std::string &screen, const std::string &assembly, const std::string &transcripts_selection, Mode mode, bool cutOverlap, const std::string &geneStart, const std::string &geneEnd);
 
-	zeep::http::reply getBED(const std::string &screen, const std::string &replicate, const std::string &assembly);
+	zeep::http::reply getBED(const zeep::http::scope &scope, const std::string &screen, const std::string &replicate, const std::string &assembly);
 
-	std::vector<std::string> getReplicates(const std::string &screen);
+	std::vector<std::string> getReplicates(const zeep::http::scope &scope, const std::string &screen);
 
 	std::vector<sl_gene_finder_data_point> find_gene(const zeep::http::scope &scope, const std::string &gene, const std::string &assembly, const std::string &transcripts_selection, Mode mode, bool cutOverlap, const std::string &geneStart, const std::string &geneEnd,
 		Direction direction);
@@ -568,62 +577,19 @@ class SLScreenRestController : public zh::controller
 	fs::path mScreenDir;
 };
 
-std::vector<sl_data_point> SLScreenRestController::screenData(const std::string &screen, const std::string &assembly, const std::string &transcript_selection, const std::string &control,
+std::vector<sl_data_point> SLScreenRestController::screenData(const zeep::http::scope &scope, const std::string &screen, const std::string &assembly, const std::string &transcript_selection, const std::string &control,
 	Mode mode, bool cutOverlap, const std::string &geneStart, const std::string &geneEnd, Direction direction, std::optional<bool> normalize)
 {
+	if (not screen_service::instance().is_allowed(screen, scope.get_credentials()))
+		throw std::system_error(zeep::http::status_type::forbidden);
+
 	auto dp = screen_service::instance().get_screen_data(assembly, 50, transcript_selection, mode, cutOverlap, geneStart, geneEnd, normalize.value_or(true));
 	return dp->data_points(screen);
-
-	// 	if (not screen_service::instance().is_allowed(screen, get_credentials()["username"].get<std::string>()))
-	// 		throw std::system_error(zeep::http::status_type::forbidden);
-
-	// 	fs::path screenDir = mScreenDir / screen;
-
-	// 	if (not fs::is_directory(screenDir))
-	// 		throw std::runtime_error("No such screen: " + screen);
-
-	// 	std::unique_ptr<SLScreenData> data(new SLScreenData(screenDir));
-
-	// 	if (control.empty())
-	// 		control = "ControlData-HAP1";
-
-	// 	std::unique_ptr<SLScreenData> controlData(new SLScreenData(mScreenDir / control));
-
-	// 	// -----------------------------------------------------------------------
-
-	// 	std::vector<Transcript> transcripts = loadTranscripts(assembly, mode, geneStart, geneEnd, cutOverlap);
-	// 	filterOutExons(transcripts);
-
-	// 	// reorder transcripts based on chr > end-position, makes code easier and faster
-	// 	std::sort(transcripts.begin(), transcripts.end(), [](auto& a, auto& b)
-	// 	{
-	// 		int d = a.chrom - b.chrom;
-	// 		if (d == 0)
-	// 			d = a.start() - b.start();
-	// 		return d < 0;
-	// 	});
-
-	// 	// --------------------------------------------------------------------
-
-	// // #warning "make groupSize a parameter"
-	// 	// unsigned groupSize = 500;
-	// 	unsigned groupSize = 200;
-	// // #warning "make trimLength a parameter"
-	// 	unsigned trimLength = 50;
-
-	// 	// -----------------------------------------------------------------------
-
-	// 	return data->dataPoints(assembly, trimLength, transcripts, *controlData, groupSize);
 }
-
-// std::vector<SLDataPoint> SLScreenRestController::screenData(const std::string& screen)
-// {
-// 	return screenData(screen, "hg19", Mode::Collapse, true, "tx", "cds", Direction::Sense);
-// }
 
 Region SLScreenRestController::geneInfo(const zeep::http::scope &scope, const std::string &gene, const std::string &screen, const std::string &assembly, const std::string &transcripts_selection, Mode mode, bool cutOverlap, const std::string &geneStart, const std::string &geneEnd)
 {
-	if (not screen_service::instance().is_allowed(screen, scope.get_credentials()["username"].get<std::string>()))
+	if (not screen_service::instance().is_allowed(screen, scope.get_credentials()))
 		throw std::system_error(zeep::http::status_type::forbidden);
 
 	const int kWindowSize = 4000;
@@ -740,8 +706,11 @@ Region SLScreenRestController::geneInfo(const zeep::http::scope &scope, const st
 	return result;
 }
 
-zeep::http::reply SLScreenRestController::getBED(const std::string &screen, const std::string &replicate, const std::string &assembly)
+zeep::http::reply SLScreenRestController::getBED(const zeep::http::scope &scope, const std::string &screen, const std::string &replicate, const std::string &assembly)
 {
+	if (not screen_service::instance().is_allowed(screen, scope.get_credentials()))
+		throw std::system_error(zeep::http::status_type::forbidden);
+
 	zeep::http::reply rep(zeep::http::status_type::ok, { 1, 1 });
 
 	auto data = SLScreenData::load(mScreenDir / screen);
@@ -752,8 +721,11 @@ zeep::http::reply SLScreenRestController::getBED(const std::string &screen, cons
 	return rep;
 }
 
-std::vector<std::string> SLScreenRestController::getReplicates(const std::string &screen)
+std::vector<std::string> SLScreenRestController::getReplicates(const zeep::http::scope &scope, const std::string &screen)
 {
+	if (not screen_service::instance().is_allowed(screen, scope.get_credentials()))
+		throw std::system_error(zeep::http::status_type::forbidden);
+
 	auto data = SLScreenData::load(mScreenDir / screen);
 	return static_cast<SLScreenData *>(data.get())->getReplicateNames();
 }
@@ -836,7 +808,7 @@ zh::server *createServer(const fs::path &docroot,
 		std::abort(); });
 
 	// init screen_service
-	screen_service::init(screenDir, transcriptDir);
+	screen_service::init(screenDir, transcriptDir, false);
 
 	auto sc = new zh::security_context(secret, user_service::instance());
 	sc->add_rule("/admin", { "ADMIN" });
@@ -894,7 +866,7 @@ zh::server *createPublicServer(const fs::path &docroot,
 		std::abort(); });
 
 	// init screen_service
-	screen_service::init(screenDir, transcriptDir);
+	screen_service::init(screenDir, transcriptDir, true);
 
 	auto server = new zh::server(docroot);
 
@@ -908,8 +880,8 @@ zh::server *createPublicServer(const fs::path &docroot,
 	server->add_controller(new IPScreenHtmlController(screenDir, ScreenType::IntracellularPhenotype, true));
 	server->add_controller(new IPScreenHtmlController(screenDir, ScreenType::IntracellularPhenotypeActivation, true));
 
-	server->add_controller(new SLScreenRestController(screenDir));
-	server->add_controller(new SLScreenHtmlController(screenDir, true));
+	// server->add_controller(new SLScreenRestController(screenDir));
+	// server->add_controller(new SLScreenHtmlController(screenDir, true));
 
 	return server;
 }
