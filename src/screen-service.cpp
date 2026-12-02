@@ -1392,14 +1392,32 @@ bool screen_service::is_valid_name(const std::string &name)
 	return not std::regex_search(name.begin(), name.end(), rx);
 }
 
-bool screen_service::is_owner(const std::string &name, const std::string &username) const
+bool screen_service::is_owner(const std::string &name, const zeep::el::object &credentials) const
 {
 	bool result = false;
 
 	try
 	{
 		auto manifest = ScreenData::loadManifest(m_screen_data_dir / name);
-		result = manifest.scientist == username;
+
+		std::string username;
+		if (credentials.is_object())
+		{
+			const auto &user = credentials["username"];
+			if (user.is_string())
+				username = user.get<std::string>();
+		}
+
+		if (not username.empty())
+		{
+			if (manifest.scientist == username)
+				result = true;
+			else
+			{
+				auto user = user_service::instance().retrieve_user(username);
+				result = user.admin;
+			}
+		}
 	}
 	catch (const std::exception &ex)
 	{
@@ -1869,7 +1887,7 @@ void screen_controller::update_screen(const zeep::http::scope &scope, const std:
 {
 	auto credentials = scope.get_credentials();
 
-	if (not screen_service::instance().is_allowed(name, credentials))
+	if (not screen_service::instance().is_owner(name, credentials))
 		throw std::system_error(zeep::http::status_type::forbidden);
 
 	auto info = screen_service::instance().retrieve_screen(name);
@@ -1898,7 +1916,7 @@ void screen_controller::update_screen(const zeep::http::scope &scope, const std:
 
 void screen_controller::delete_screen(const zeep::http::scope &scope, const std::string &name)
 {
-	if (not screen_service::instance().is_allowed(name, scope.get_credentials()))
+	if (not screen_service::instance().is_owner(name, scope.get_credentials()))
 		throw std::system_error(zeep::http::status_type::forbidden);
 
 	screen_service::instance().delete_screen(name);
@@ -1917,7 +1935,7 @@ bool screen_controller::validateScreenName(const std::string &name)
 
 void screen_controller::map_screen(const zeep::http::scope &scope, const std::string &screen, const std::string &assembly)
 {
-	if (not screen_service::instance().is_allowed(screen, scope.get_credentials()))
+	if (not screen_service::instance().is_owner(screen, scope.get_credentials()))
 		throw std::system_error(zeep::http::status_type::forbidden);
 
 	job_scheduler::instance().push(std::make_shared<map_job>(screen_service::instance().load_screen<ScreenData>(screen), assembly));

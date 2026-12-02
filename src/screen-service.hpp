@@ -382,7 +382,8 @@ class screen_service
 	[[nodiscard]] static bool is_valid_name(const std::string &name);
 
 	[[nodiscard]] screen_info retrieve_screen(const std::string &name) const;
-	[[nodiscard]] bool is_owner(const std::string &name, const std::string &username) const;
+	/// Returns true if the credentials belong to the screen owner or an admin.
+	[[nodiscard]] bool is_owner(const std::string &name, const zeep::el::object &credentials) const;
 	[[nodiscard]] bool is_allowed(const std::string &screenname, const zeep::el::object &credentials) const;
 
 	[[nodiscard]] screen_description get_description(const std::string &name, const std::string &assembly, short trim_length) const;
