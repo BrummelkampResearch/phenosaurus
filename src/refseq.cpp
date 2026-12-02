@@ -393,14 +393,14 @@ std::vector<Transcript> loadGenes(const std::string& assembly, const std::string
 {
 	if (not gRefSeqFile.empty())
 	{
-		zeep::log_manager::error_log()->info("Loading genes from {}", gRefSeqFile.string());
+		zeep::log_manager::error_log()->debug("Loading genes from {}", gRefSeqFile.string());
 
 		std::ifstream in(gRefSeqFile);
 		return loadGenes(in, completeOnly, knownOnly);
 	}
 	else if (transcript_selection.empty() or transcript_selection == "default")
 	{
-		zeep::log_manager::error_log()->info("Loading genes from ncbi-genes-{}.txt", assembly);
+		zeep::log_manager::error_log()->debug("Loading genes from ncbi-genes-{}.txt", assembly);
 
 		mrsrc::rsrc refseq("ncbi-genes-" + assembly + ".txt");
 
@@ -413,7 +413,7 @@ std::vector<Transcript> loadGenes(const std::string& assembly, const std::string
 	}
 	else
 	{
-		zeep::log_manager::error_log()->info("Loading genes from {}", transcript_selection);
+		zeep::log_manager::error_log()->debug("Loading genes from {}", transcript_selection);
 
 		std::ifstream in(screen_service::instance().get_transcripts_dir() / (transcript_selection + ".tsv"));
 		
