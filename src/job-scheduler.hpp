@@ -67,9 +67,9 @@ struct job_status
 class job : std::enable_shared_from_this<job>
 {
   public:
-	const std::string &name() const { return m_name; }
-	job_status_type status() const { return m_status; }
-	float progress() const { return m_progress; }
+	[[nodiscard]] const std::string &name() const { return m_name; }
+	[[nodiscard]] job_status_type status() const { return m_status; }
+	[[nodiscard]] float progress() const { return m_progress; }
 	// const std::string& action() const		{ return m_action; }
 
 	void set_progress(float progress, const std::string &action)
@@ -80,7 +80,7 @@ class job : std::enable_shared_from_this<job>
 		m_action = action;
 	}
 
-	job_status get_status()
+	[[nodiscard]] job_status get_status()
 	{
 		std::lock_guard lock(m_mutex);
 		return { m_status, m_progress, m_action };
@@ -161,7 +161,7 @@ class progress
 class job_scheduler
 {
   public:
-	static job_scheduler &instance();
+	[[nodiscard]] static job_scheduler &instance();
 
 	job_id push(std::shared_ptr<job> job)
 	{
@@ -176,8 +176,8 @@ class job_scheduler
 		return m_next_job_id++;
 	}
 
-	std::shared_ptr<job> current_job();
-	std::optional<job_status> get_job_status_for_screen(const std::string &screen);
+	[[nodiscard]] std::shared_ptr<job> current_job();
+	[[nodiscard]] std::optional<job_status> get_job_status_for_screen(const std::string &screen);
 
   private:
 	job_scheduler();

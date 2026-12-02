@@ -93,7 +93,7 @@ class sa_list_object : public zh::expression_utility_object<sa_list_object>
   public:
 	static constexpr const char *name() { return "list"; }
 
-	virtual zh::object evaluate(const zh::scope &scope, const std::string &methodName,
+	[[nodiscard]] virtual zh::object evaluate(const zh::scope &scope, const std::string &methodName,
 		const std::vector<zh::object> &parameters) const
 	{
 		zh::object result = false;

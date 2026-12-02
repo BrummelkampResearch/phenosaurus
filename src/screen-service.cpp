@@ -54,7 +54,7 @@ constexpr const char *kAnalysisCacheVersion = "cache-v2";
 class gene_ranking
 {
   public:
-	static gene_ranking &instance()
+	[[nodiscard]] static gene_ranking &instance()
 	{
 		static gene_ranking s_instance;
 		return s_instance;
@@ -1653,7 +1653,7 @@ class screen_analyzer_list_utility_object : public zeep::http::expression_utilit
   public:
 	static constexpr const char *name() { return "list"; }
 
-	virtual zeep::http::object evaluate(const zeep::http::scope &scope, const std::string &methodName,
+	[[nodiscard]] virtual zeep::http::object evaluate(const zeep::http::scope &scope, const std::string &methodName,
 		const std::vector<zeep::http::object> &parameters) const
 	{
 		zeep::http::object result;
@@ -1685,7 +1685,7 @@ class screen_analyzer_mapped_utility_object : public zeep::http::expression_util
   public:
 	static constexpr const char *name() { return "mapped"; }
 
-	virtual zeep::http::object evaluate(const zeep::http::scope &scope, const std::string &methodName,
+	[[nodiscard]] virtual zeep::http::object evaluate(const zeep::http::scope &scope, const std::string &methodName,
 		const std::vector<zeep::http::object> &parameters) const
 	{
 		zeep::http::object result;

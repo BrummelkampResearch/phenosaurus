@@ -72,13 +72,13 @@ class screen_qc_controller : public zeep::http::html_controller
   public:
 	screen_qc_controller();
 
-	zeep::http::reply index(const zeep::http::scope &scope);
+	[[nodiscard]] zeep::http::reply index(const zeep::http::scope &scope);
 
 	template <typename Algo>
-	ScreenQCData get_data(size_t requestedBinCount, std::string chrom, std::string skip, Algo &&algo);
+	[[nodiscard]] ScreenQCData get_data(size_t requestedBinCount, std::string chrom, std::string skip, Algo &&algo);
 
-	ScreenQCData get_heatmap(size_t requestedBinCount, std::string chrom, std::string skip);
-	ScreenQCData get_emptybins(size_t requestedBinCount, std::string chrom, std::string skip);
+	[[nodiscard]] ScreenQCData get_heatmap(size_t requestedBinCount, std::string chrom, std::string skip);
+	[[nodiscard]] ScreenQCData get_emptybins(size_t requestedBinCount, std::string chrom, std::string skip);
 
 	const float m_winsorize = 0.9f;
 };

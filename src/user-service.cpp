@@ -1301,7 +1301,7 @@ int passwd_main(int argc, char *const argv[])
 		user.active = zeep::iequals(ask("User is active [Y/n]", "y"), "y");
 		user.admin = zeep::iequals(ask("User is administrator [y/N]", "n"), "y");
 
-		user_service.create_user(user);
+		(void)user_service.create_user(user);
 	}
 
 	return 0;

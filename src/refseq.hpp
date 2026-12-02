@@ -45,7 +45,7 @@ struct Range
 {
 	uint32_t start, end;
 
-	bool empty() const { return end <= start; }
+	[[nodiscard]] bool empty() const { return end <= start; }
 };
 
 enum class CDSStat : uint8_t
@@ -72,8 +72,8 @@ enum CHROM : int8_t
 
 std::ostream& operator<<(std::ostream& os, CHROM chr);
 
-std::string to_string(CHROM chr);
-CHROM from_string(const std::string& chr);
+[[nodiscard]] std::string to_string(CHROM chr);
+[[nodiscard]] CHROM from_string(const std::string& chr);
 
 struct Transcript
 {
@@ -95,20 +95,20 @@ struct Transcript
 	// Range r;
 	std::vector<Range> ranges;
 
-	bool empty() const
+	[[nodiscard]] bool empty() const
 	{
 		return ranges.empty() or
 			std::find_if(ranges.begin(), ranges.end(), [](auto& r) { return not r.empty(); }) == ranges.end();
 	}
 
-	bool hasOverlap(const Transcript& b) const;
+	[[nodiscard]] bool hasOverlap(const Transcript& b) const;
 
-	uint32_t start() const
+	[[nodiscard]] uint32_t start() const
 	{
 		return ranges.empty() ? tx.start : ranges.front().start;
 	}
 
-	uint32_t length_exons() const;
+	[[nodiscard]] uint32_t length_exons() const;
 
 	void start(uint32_t v)
 	{
@@ -118,7 +118,7 @@ struct Transcript
 			ranges.front().start = v;
 	}
 
-	uint32_t end() const
+	[[nodiscard]] uint32_t end() const
 	{
 		return ranges.empty() ? tx.end : ranges.back().end;
 	}
@@ -152,12 +152,12 @@ void cutOverlap(Transcript& a, Transcript& b);
 
 void init_refseq(const std::string& file);
 
-std::vector<Transcript> loadGenes(const std::string& assembly,
+[[nodiscard]] std::vector<Transcript> loadGenes(const std::string& assembly,
 	const std::string &transcript_selection, bool completeOnly, bool knownOnly);
 
 void selectTranscripts(std::vector<Transcript>& transcripts, uint32_t maxGap, Mode mode);
 
-std::vector<Transcript> loadTranscripts(const std::string& assembly,
+[[nodiscard]] std::vector<Transcript> loadTranscripts(const std::string& assembly,
 	const std::string &transcript_selection, Mode mode,
 	const std::string& startPos, const std::string& endPos, bool cutOverlap);
 
@@ -165,12 +165,12 @@ void filterTranscripts(std::vector<Transcript>& transcripts, Mode mode,
 	const std::string& startPos, const std::string& endPos, bool cutOverlap);
 
 // second form of loadTranscripts loads the transcripts in a window around a specified gene
-std::vector<Transcript> loadTranscripts(const std::string& assembly,
+[[nodiscard]] std::vector<Transcript> loadTranscripts(const std::string& assembly,
 	const std::string &transcript_selection, const std::string& gene,
 	int window = 500);
 
 // loadTranscripts variant that reads the transcripts from a BED file
-std::vector<Transcript> loadTranscripts(const std::string& bedFile);
+[[nodiscard]] std::vector<Transcript> loadTranscripts(const std::string& bedFile);
 
 // --------------------------------------------------------------------
 // Yet another selection: filter out exons
