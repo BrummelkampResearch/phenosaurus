@@ -35,10 +35,10 @@
 #include <algorithm>
 #include <filesystem>
 #include <iostream>
-#include <zeep/logger.hpp>
 #include <pqxx/pqxx>
 #include <zeep/crypto.hpp>
 #include <zeep/http/status.hpp>
+#include <zeep/logger.hpp>
 
 namespace fs = std::filesystem;
 
@@ -1223,10 +1223,11 @@ std::vector<sl_gene_finder_data_point> sl_screen_data_cache::find_gene(const std
 
 std::unique_ptr<screen_service> screen_service::s_instance;
 
-void screen_service::init(const std::string &screen_data_dir, const std::string &transcripts_dir)
+void screen_service::init(const std::string &screen_data_dir, const std::string &transcripts_dir,
+	bool is_public)
 {
 	assert(not s_instance);
-	s_instance.reset(new screen_service(screen_data_dir, transcripts_dir));
+	s_instance.reset(new screen_service(screen_data_dir, transcripts_dir, is_public));
 }
 
 screen_service &screen_service::instance()
@@ -1235,9 +1236,11 @@ screen_service &screen_service::instance()
 	return *s_instance;
 }
 
-screen_service::screen_service(const std::string &screen_data_dir, const std::string &transcipts_dir)
+screen_service::screen_service(const std::string &screen_data_dir, const std::string &transcipts_dir,
+	bool is_public)
 	: m_screen_data_dir(screen_data_dir)
 	, m_transcripts_dir(transcipts_dir)
+	, m_is_public(is_public)
 {
 	if (not fs::exists(m_screen_data_dir))
 		throw std::runtime_error("Screen data directory " + screen_data_dir + " does not exist");
@@ -1259,6 +1262,11 @@ std::vector<screen_info> screen_service::get_all_screens() const
 		try
 		{
 			auto screen = ScreenData::loadManifest(si.path());
+
+			// do not load non-public screens
+			if (m_is_public and not std::ranges::contains(screen.groups, "public"))
+				continue;
+
 			screen.status = job_scheduler::instance().get_job_status_for_screen(screen.name);
 			result.push_back(screen);
 		}
@@ -1444,6 +1452,9 @@ bool screen_service::is_allowed(const std::string &screenname, const std::string
 screen_description screen_service::get_description(const std::string &name, const std::string &assembly, short trim_length) const
 {
 	auto manifest = ScreenData::loadManifest(m_screen_data_dir / name);
+
+	if (m_is_public and not std::ranges::contains(manifest.groups, "public"))
+		return {};
 
 	screen_description result;
 	result.description = manifest.description.value_or(name);
@@ -1831,7 +1842,6 @@ zeep::http::reply screen_controller::handle_edit_screen_user(const zeep::http::s
 	return get_template_processor().create_reply_from_template("edit-screen", sub);
 }
 
-
 std::string screen_controller::create_screen(const screen_info &screen)
 {
 	const auto &params = bowtie_parameters::instance();
@@ -1898,7 +1908,10 @@ bool screen_controller::validateScreenName(const std::string &name)
 	return screen_service::is_valid_name(name) and not screen_service::instance().exists(name);
 }
 
-void screen_controller::map_screen(const std::string &screen, const std::string &assembly)
+void screen_controller::map_screen(const zeep::http::scope &scope, const std::string &screen, const std::string &assembly)
 {
+	if (not screen_service::instance().is_allowed(screen, scope.get_credentials()["username"].get<std::string>()))
+		throw std::system_error(zeep::http::status_type::forbidden);
+
 	job_scheduler::instance().push(std::make_shared<map_job>(screen_service::instance().load_screen<ScreenData>(screen), assembly));
 }

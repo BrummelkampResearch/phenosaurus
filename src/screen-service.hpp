@@ -362,18 +362,18 @@ struct user;
 class screen_service
 {
   public:
-	static void init(const std::string &screen_data_dir, const std::string &transcripts_dir);
+	static void init(const std::string &screen_data_dir, const std::string &transcripts_dir, bool is_public);
 
 	static screen_service &instance();
 
-	const std::filesystem::path &get_screen_data_dir() const { return m_screen_data_dir; }
-	const std::filesystem::path &get_transcripts_dir() const { return m_transcripts_dir; }
+	[[nodiscard]] const std::filesystem::path &get_screen_data_dir() const { return m_screen_data_dir; }
+	[[nodiscard]] const std::filesystem::path &get_transcripts_dir() const { return m_transcripts_dir; }
 
-	std::vector<screen_info> get_all_screens() const;
-	std::vector<screen_info> get_all_screens_for_type(ScreenType type) const;
-	std::vector<screen_info> get_all_screens_for_user(const std::string &user) const;
-	std::vector<screen_info> get_all_screens_for_user_and_type(const std::string &user, ScreenType type) const;
-	std::vector<screen_info> get_all_public_screens_for_type(ScreenType type) const;
+	[[nodiscard]] std::vector<screen_info> get_all_screens() const;
+	[[nodiscard]] std::vector<screen_info> get_all_screens_for_type(ScreenType type) const;
+	[[nodiscard]] std::vector<screen_info> get_all_screens_for_user(const std::string &user) const;
+	[[nodiscard]] std::vector<screen_info> get_all_screens_for_user_and_type(const std::string &user, ScreenType type) const;
+	[[nodiscard]] std::vector<screen_info> get_all_public_screens_for_type(ScreenType type) const;
 
 	// return list of allowed screens based on user info (name, groups)
 	std::set<std::string> get_allowed_screens_for_user(const user &user) const;
@@ -424,7 +424,8 @@ class screen_service
 	std::vector<std::string> get_all_transcripts() const;
 
   private:
-	screen_service(const std::string &screen_data_dir, const std::string &transcripts_dir);
+	screen_service(const std::string &screen_data_dir, const std::string &transcripts_dir,
+		bool is_public);
 
 	std::filesystem::path m_screen_data_dir, m_transcripts_dir;
 	std::mutex m_mutex;
@@ -432,6 +433,8 @@ class screen_service
 	std::list<std::shared_ptr<sl_screen_data_cache>> m_sl_data_cache;
 
 	static std::unique_ptr<screen_service> s_instance;
+
+	bool m_is_public;
 };
 
 template <>
@@ -460,5 +463,5 @@ class screen_controller : public zeep::http::html_controller
 	bool validateFastQFile(const std::string &filename);
 	bool validateScreenName(const std::string &name);
 
-	void map_screen(const std::string &screen, const std::string &assembly);
+	void map_screen(const zeep::http::scope &scope, const std::string &screen, const std::string &assembly);
 };

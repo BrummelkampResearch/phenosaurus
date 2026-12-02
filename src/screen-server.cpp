@@ -37,11 +37,11 @@
 #include <system_error>
 #include <utility>
 #include <zeem/serialize.hpp>
+#include <zeep/el/serializer.hpp>
 #include <zeep/exception.hpp>
 #include <zeep/http/html-controller.hpp>
 #include <zeep/http/login-controller.hpp>
 #include <zeep/http/server.hpp>
-#include <zeep/el/serializer.hpp>
 #include <zeep/http/status.hpp>
 
 namespace fs = std::filesystem;
@@ -55,8 +55,8 @@ class sa_strings_object : public zh::expression_utility_object<sa_strings_object
   public:
 	static constexpr const char *name() { return "strings"; }
 
-	virtual zh::object evaluate(const zh::scope &scope, const std::string &methodName,
-		const std::vector<zh::object> &parameters) const
+	[[nodiscard]] zh::object evaluate(const zh::scope &scope, const std::string &methodName,
+		const std::vector<zh::object> &parameters) const override
 	{
 		zh::object result;
 
@@ -188,7 +188,7 @@ class IPScreenRestController : public zh::controller
 		const std::string &assembly, const std::string &transcripts_selection, Mode mode,
 		bool cutOverlap, const std::string &geneStart, const std::string &geneEnd);
 
-	zeep::http::reply getBED(const std::string &screen, const std::string &channel, const std::string &assembly);
+	zeep::http::reply getBED(const zeep::http::scope &scope, const std::string &screen, const std::string &channel, const std::string &assembly);
 
 	fs::path mScreenDir;
 	ScreenType mType;
@@ -361,8 +361,12 @@ Region IPScreenRestController::geneInfo(const zeep::http::scope &scope, const st
 	return result;
 }
 
-zeep::http::reply IPScreenRestController::getBED(const std::string &screen, const std::string &channel, const std::string &assembly)
+zeep::http::reply IPScreenRestController::getBED(const zeep::http::scope &scope, const std::string &screen,
+	const std::string &channel, const std::string &assembly)
 {
+	if (not screen_service::instance().is_allowed(screen, scope.get_credentials()["username"].get<std::string>()))
+		throw std::system_error(zeep::http::status_type::forbidden);
+
 	zeep::http::reply rep(zeep::http::status_type::ok, { 1, 1 });
 
 	auto data = IPPAScreenData::load(mScreenDir / screen);
@@ -413,7 +417,7 @@ class ScreenHtmlControllerBase : public zh::html_controller
 		auto s = m_is_public
 		             ? screen_service::instance().get_all_public_screens_for_type(mType)
 		         : scope.has_role("ADMIN") ? screen_service::instance().get_all_screens_for_type(mType)
-		                             : screen_service::instance().get_all_screens_for_user_and_type(credentials["username"].get<std::string>(), mType);
+		                                   : screen_service::instance().get_all_screens_for_user_and_type(credentials["username"].get<std::string>(), mType);
 
 		std::ranges::sort(s, sort_screen);
 
@@ -836,7 +840,7 @@ zh::server *createServer(const fs::path &docroot,
 		std::abort(); });
 
 	// init screen_service
-	screen_service::init(screenDir, transcriptDir);
+	screen_service::init(screenDir, transcriptDir, false);
 
 	auto sc = new zh::security_context(secret, user_service::instance());
 	sc->add_rule("/admin", { "ADMIN" });
@@ -893,7 +897,7 @@ zh::server *createPublicServer(const fs::path &docroot,
 		std::abort(); });
 
 	// init screen_service
-	screen_service::init(screenDir, transcriptDir);
+	screen_service::init(screenDir, transcriptDir, true);
 
 	auto server = new zh::server(docroot);
 
@@ -907,8 +911,8 @@ zh::server *createPublicServer(const fs::path &docroot,
 	server->add_controller(new IPScreenHtmlController(screenDir, ScreenType::IntracellularPhenotype, true));
 	server->add_controller(new IPScreenHtmlController(screenDir, ScreenType::IntracellularPhenotypeActivation, true));
 
-	server->add_controller(new SLScreenRestController(screenDir));
-	server->add_controller(new SLScreenHtmlController(screenDir, true));
+	// server->add_controller(new SLScreenRestController(screenDir));
+	// server->add_controller(new SLScreenHtmlController(screenDir, true));
 
 	return server;
 }

@@ -825,7 +825,7 @@ user user_service::retrieve_user_for_password_request_token(const std::string &t
 {
 	auto now = std::chrono::system_clock::now();
 
-	std::scoped_lock lock(m_reset_mutex);
+	std::unique_lock lock(m_reset_mutex);
 
 	// Clean up old requests first
 	std::erase_if(m_reset_requests, [now](const reset_request_entry &e)
@@ -838,7 +838,7 @@ user user_service::retrieve_user_for_password_request_token(const std::string &t
 			std::erase_if(m_reset_requests, [username](const reset_request_entry &e)
 				{ return e.username == username; });
 
-			m_reset_mutex.unlock();
+			lock.unlock();
 
 			return retrieve_user(username);
 		}
